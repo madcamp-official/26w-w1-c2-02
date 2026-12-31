@@ -14,7 +14,7 @@
 |---|---|---|---|
 | 이건호 | KAIST | khlee3227 |  |
 | 김민지 | UNIST | unichondria |  |
-| 성민혁 | 고려대학교 |  |  |
+| 성민혁 | 고려대학교 | riscentvader |  |
 
 ---
 
