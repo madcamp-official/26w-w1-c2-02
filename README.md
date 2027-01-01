@@ -135,16 +135,29 @@ CREATE TABLE users (
 
 ### 실행 방법
 
+Node.js 22.18 이상과 Docker Desktop이 필요합니다.
+
 ```bash
-# 환경 설정
-cp .env.example .env
-
 # 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
+npm install
 
-# 실행
+# 로컬 DB 실행 (처음에는 이미지를 내려받느라 오래 걸립니다)
+npm run db:start
+
+# 환경 설정: db:start가 출력한 Publishable 키와 Secret 키를 .env.local에 넣습니다
+cp .env.example .env.local
+
+# 통합 DB에 가게 넣기 (예시 데이터)
+npm run import:stores -- scripts/sample-stores.csv
+
+# 실행 후 http://localhost:3000 접속
 npm run dev
 ```
+
+- **실제 가게 데이터:** 공공데이터포털에서 "소상공인시장진흥공단_상가(상권)정보" CSV를 받아 같은 명령으로 넣습니다.
+- **검사:** `npm test`(링크·주소 처리), `npm run typecheck`(타입)
+- **카카오 로그인:** Supabase 대시보드에서 Kakao 로그인을 켜고 "Allow users without an email"을 허용해야 합니다. 그 전에는 이메일로 가입해 쓸 수 있습니다.
+- **배포할 때:** Supabase의 Redirect URLs에 `https://배포주소/**`를 추가합니다.
 
 ### 기술 스택
 
