@@ -93,6 +93,42 @@ export async function addVisit(db: SupabaseClient, placeId: number, memo: string
   return data;
 }
 
+// 메모 내용만 바꾸고 날짜는 그대로 둡니다. 없는 메모이거나 남의 메모이면 null을 돌려줍니다.
+export async function updateVisit(
+  db: SupabaseClient,
+  placeId: number,
+  visitId: number,
+  memo: string,
+): Promise<Visit | null> {
+  const { data } = await db
+    .from("visits")
+    .update({ memo })
+    .eq("id", visitId)
+    .eq("place_id", placeId)
+    .select("id, visited_on, memo")
+    .maybeSingle<Visit>()
+    .throwOnError();
+  return data;
+}
+
+// 지운 것이 있으면 true. 없는 기록이거나 남의 기록이면 아무것도 지우지 않고 false를 돌려줍니다.
+export async function deleteVisit(db: SupabaseClient, placeId: number, visitId: number): Promise<boolean> {
+  const { data } = await db
+    .from("visits")
+    .delete()
+    .eq("id", visitId)
+    .eq("place_id", placeId)
+    .select("id")
+    .throwOnError();
+  return data.length > 0;
+}
+
+// 식당을 지우면 그 식당의 메모도 DB가 함께 지웁니다(on delete cascade).
+export async function deletePlace(db: SupabaseClient, placeId: number): Promise<boolean> {
+  const { data } = await db.from("places").delete().eq("id", placeId).select("id").throwOnError();
+  return data.length > 0;
+}
+
 type NewPlace = {
   restaurant_id?: string;
   kakao_place_id?: string | null;

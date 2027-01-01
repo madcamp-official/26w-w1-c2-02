@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import DeleteButton from "@/components/DeleteButton";
 import MemoForm from "@/components/MemoForm";
+import MemoItem from "@/components/MemoItem";
 import { getPlace, listVisits } from "@/lib/places";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,10 +45,22 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
         {visits.map((visit) => (
           <li key={visit.id}>
             <time dateTime={visit.visited_on}>{visit.visited_on}</time>
-            <p style={{ whiteSpace: "pre-wrap" }}>{visit.memo}</p>
+            <MemoItem url={`/api/places/${place.id}/visits/${visit.id}`} memo={visit.memo} />
           </li>
         ))}
       </ul>
+
+      <h2>식당 삭제</h2>
+      <DeleteButton
+        url={`/api/places/${place.id}`}
+        label="이 식당 삭제"
+        question={
+          visits.length > 0
+            ? `이 식당과 메모 ${visits.length}개를 모두 삭제할까요? 되돌릴 수 없습니다.`
+            : "이 식당을 삭제할까요? 되돌릴 수 없습니다."
+        }
+        nextUrl="/"
+      />
     </main>
   );
 }
