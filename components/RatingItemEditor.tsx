@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useState, type FormEvent } from "react";
 import { cleanItemName, MAX_ITEM_NAME, type RatingItem } from "@/lib/ratings";
 import { postJson, sendDelete } from "./post-json";
+import { forgetItem } from "./use-draft";
 
 // 마이페이지에서 평점 항목을 추가하거나 뺍니다.
 export default function RatingItemEditor({ items }: { items: RatingItem[] }) {
@@ -37,6 +38,13 @@ export default function RatingItemEditor({ items }: { items: RatingItem[] }) {
     });
   }
 
+  function remove(itemId: number) {
+    void run(async () => {
+      await sendDelete(`/api/rating-items/${itemId}`);
+      forgetItem(itemId);
+    });
+  }
+
   return (
     <>
       {items.length === 0 && <p>평점 항목이 없습니다.</p>}
@@ -48,7 +56,7 @@ export default function RatingItemEditor({ items }: { items: RatingItem[] }) {
               type="button"
               aria-label={`${item.name} 빼기`}
               disabled={busy}
-              onClick={() => run(() => sendDelete(`/api/rating-items/${item.id}`))}
+              onClick={() => remove(item.id)}
             >
               빼기
             </button>

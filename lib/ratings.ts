@@ -7,16 +7,16 @@ export type Scores = Record<string, number>;
 export const MAX_SCORE = 5;
 export const MAX_ITEM_NAME = 20;
 
-// 요청으로 받은 평점을 확인합니다. 0.0~5.0점, 0.1점 단위가 아니면 null을 돌려줍니다.
+// 요청으로 받은 평점을 확인합니다. 0.5~5.0점, 0.5점 단위가 아니면 null을 돌려줍니다.
 export function parseScores(value: unknown): Scores | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const valid = Object.entries(value).every(
     ([itemId, score]) =>
       /^[1-9]\d{0,14}$/.test(itemId) &&
       typeof score === "number" &&
-      score >= 0 &&
+      score > 0 &&
       score <= MAX_SCORE &&
-      Math.round(score * 10) / 10 === score,
+      Number.isInteger(score * 2),
   );
   return valid ? (value as Scores) : null;
 }
@@ -26,7 +26,7 @@ export function parseVisit(body: unknown): { memo: string; scores: Scores | null
   const { memo, scores } = (body ?? {}) as { memo?: unknown; scores?: unknown };
   const text = typeof memo === "string" ? memo.trim() : "";
   const parsed = scores === undefined ? null : parseScores(scores);
-  if (scores !== undefined && !parsed) return { error: "평점은 0.0점부터 5.0점까지 0.1점 단위로 입력해 주세요." };
+  if (scores !== undefined && !parsed) return { error: "평점은 0.5점부터 5.0점까지 0.5점 단위로 입력해 주세요." };
   if (!text && Object.keys(parsed ?? {}).length === 0) return { error: "평점이나 메모를 입력해 주세요." };
   return { memo: text, scores: parsed };
 }
