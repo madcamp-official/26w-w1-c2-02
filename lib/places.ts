@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
+import type { RatingItem, Scores } from "./ratings.ts";
 
 export type Place = {
   id: number;
@@ -11,7 +12,8 @@ export type Place = {
   lng: number | null;
   mapUrl: string | null;
 };
-export type Visit = { id: number; visited_on: string; memo: string };
+export type Rating = RatingItem & { score: number };
+export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
 export type SaveResult =
   | { status: "saved"; placeId: number; alreadySaved: boolean }
   | { status: "needs_input"; share: KakaoShare; candidates: Store[] };
@@ -70,45 +72,54 @@ export async function getPlace(db: SupabaseClient, placeId: number): Promise<Pla
   return data && toPlace(data);
 }
 
+const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name))";
+
+type VisitRow = Omit<Visit, "ratings"> & { ratings: { score: number; item: RatingItem }[] };
+
+function toVisit(row: VisitRow): Visit {
+  const ratings = row.ratings.map(({ score, item }) => ({ ...item, score }));
+  return { ...row, ratings: ratings.sort((a, b) => a.id - b.id) };
+}
+
 export async function listVisits(db: SupabaseClient, placeId: number): Promise<Visit[]> {
   const { data } = await db
     .from("visits")
-    .select("id, visited_on, memo")
+    .select(VISIT_COLUMNS)
     .eq("place_id", placeId)
     .order("visited_on", { ascending: false })
     .order("id", { ascending: false })
-    .overrideTypes<Visit[], { merge: false }>()
+    .overrideTypes<VisitRow[], { merge: false }>()
     .throwOnError();
-  return data;
+  return data.map(toVisit);
 }
 
-// 기존 메모를 덮어쓰지 않고 항상 새 줄을 추가합니다. 날짜는 DB가 오늘(한국 시간)로 채웁니다.
-export async function addVisit(db: SupabaseClient, placeId: number, memo: string): Promise<Visit> {
-  const { data } = await db
-    .from("visits")
-    .insert({ place_id: placeId, memo })
-    .select("id, visited_on, memo")
-    .single<Visit>()
-    .throwOnError();
-  return data;
-}
-
-// 메모 내용만 바꾸고 날짜는 그대로 둡니다. 없는 메모이거나 남의 메모이면 null을 돌려줍니다.
-export async function updateVisit(
+// 방문 기록(메모와 평점)을 저장합니다. visitId가 null이면 기존 기록을 덮어쓰지 않고 오늘(한국 시간) 기록을 새로 만듭니다.
+// 기록을 고칠 때 날짜는 그대로 두고, scores가 null이면 평점도 그대로 둡니다.
+// 기록이나 평점 항목이 없거나 남의 것이면 아무것도 저장하지 않고 null을 돌려줍니다.
+export async function saveVisit(
   db: SupabaseClient,
   placeId: number,
-  visitId: number,
+  visitId: number | null,
   memo: string,
+  scores: Scores | null,
 ): Promise<Visit | null> {
+  const { data: savedId, error } = await db.rpc("save_visit", {
+    p_place_id: placeId,
+    p_visit_id: visitId,
+    p_memo: memo,
+    p_scores: scores,
+  });
+  if (error?.code === "42501") return null; // 권한 규칙(RLS)에 막힌 경우
+  if (error) throw error;
+  if (savedId === null) return null;
+
   const { data } = await db
     .from("visits")
-    .update({ memo })
-    .eq("id", visitId)
-    .eq("place_id", placeId)
-    .select("id, visited_on, memo")
-    .maybeSingle<Visit>()
+    .select(VISIT_COLUMNS)
+    .eq("id", savedId)
+    .single<VisitRow>()
     .throwOnError();
-  return data;
+  return toVisit(data);
 }
 
 // 지운 것이 있으면 true. 없는 기록이거나 남의 기록이면 아무것도 지우지 않고 false를 돌려줍니다.

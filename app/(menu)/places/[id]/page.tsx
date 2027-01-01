@@ -4,6 +4,7 @@ import DeleteButton from "@/components/DeleteButton";
 import MemoForm from "@/components/MemoForm";
 import MemoItem from "@/components/MemoItem";
 import { getPlace, listVisits } from "@/lib/places";
+import { listRatingItems } from "@/lib/ratings";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function PlacePage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +12,11 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
   if (!Number.isSafeInteger(placeId)) notFound();
 
   const db = await createClient();
-  const [place, visits] = await Promise.all([getPlace(db, placeId), listVisits(db, placeId)]);
+  const [place, visits, ratingItems] = await Promise.all([
+    getPlace(db, placeId),
+    listVisits(db, placeId),
+    listRatingItems(db),
+  ]);
   if (!place) notFound();
 
   return (
@@ -36,16 +41,20 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
         </p>
       )}
 
-      <h2>오늘의 메모</h2>
-      <MemoForm placeId={place.id} />
+      <MemoForm placeId={place.id} ratingItems={ratingItems} />
 
       <h2>지난 기록 ({visits.length})</h2>
-      {visits.length === 0 && <p>아직 메모가 없습니다.</p>}
+      {visits.length === 0 && <p>아직 기록이 없습니다.</p>}
       <ul>
         {visits.map((visit) => (
           <li key={visit.id}>
             <time dateTime={visit.visited_on}>{visit.visited_on}</time>
-            <MemoItem url={`/api/places/${place.id}/visits/${visit.id}`} memo={visit.memo} />
+            <MemoItem
+              url={`/api/places/${place.id}/visits/${visit.id}`}
+              memo={visit.memo}
+              ratings={visit.ratings}
+              ratingItems={ratingItems}
+            />
           </li>
         ))}
       </ul>
@@ -56,7 +65,7 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
         label="이 식당 삭제"
         question={
           visits.length > 0
-            ? `이 식당과 메모 ${visits.length}개를 모두 삭제할까요? 되돌릴 수 없습니다.`
+            ? `이 식당과 기록 ${visits.length}개를 모두 삭제할까요? 되돌릴 수 없습니다.`
             : "이 식당을 삭제할까요? 되돌릴 수 없습니다."
         }
         nextUrl="/"

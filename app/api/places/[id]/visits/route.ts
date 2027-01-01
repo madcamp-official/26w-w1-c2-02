@@ -1,4 +1,5 @@
-import { addVisit, getPlace, listVisits } from "@/lib/places";
+import { getPlace, listVisits, saveVisit } from "@/lib/places";
+import { parseVisit } from "@/lib/ratings";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 type Context = { params: Promise<{ id: string }> };
@@ -16,19 +17,19 @@ async function open({ params }: Context) {
   return { db, placeId };
 }
 
-// 이 식당의 메모 목록
+// 이 식당의 방문 기록(메모와 평점) 목록
 export async function GET(_request: Request, context: Context) {
   const { failed, db, placeId } = await open(context);
   if (failed) return failed;
   return Response.json({ visits: await listVisits(db, placeId) });
 }
 
-// 오늘 날짜로 메모 추가: { memo }
+// 오늘 날짜로 기록 추가: { memo, scores: { 항목 ID: 점수 } }
 export async function POST(request: Request, context: Context) {
   const { failed, db, placeId } = await open(context);
   if (failed) return failed;
-  const body = await request.json().catch(() => null);
-  const memo = typeof body?.memo === "string" ? body.memo.trim() : "";
-  if (!memo) return error("메모를 입력해 주세요.", 400);
-  return Response.json({ visit: await addVisit(db, placeId, memo) }, { status: 201 });
+  const input = parseVisit(await request.json().catch(() => null));
+  if ("error" in input) return error(input.error, 400);
+  const visit = await saveVisit(db, placeId, null, input.memo, input.scores);
+  return visit ? Response.json({ visit }, { status: 201 }) : error("평점 항목을 찾을 수 없습니다.", 404);
 }

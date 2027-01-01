@@ -1,0 +1,17 @@
+/* 첫 줄에 이름과 점수, 둘째 줄에 막대. 휴대폰에서 0.1점씩 맞추기 쉽도록 막대를 길게 둡니다. */
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  max-width: 480px;
+  margin: 12px 0;
+}
+
+.row input[type="number"] {
+  width: 3.5em;
+}
+
+.row input[type="range"] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
