@@ -5,7 +5,8 @@ import SavePlace from "@/components/SavePlace";
 import { listPlaces } from "@/lib/places";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function HomePage() {
+// 메모 페이지(메인)
+export default async function MemoPage() {
   const db = await createClient();
   const [places, { data: profile }] = await Promise.all([
     listPlaces(db),

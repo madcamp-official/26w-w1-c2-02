@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { MENU } from "@/lib/menu";
 
 // 만료된 로그인을 갱신하고, 로그인하지 않은 사용자를 로그인 화면으로 보냅니다.
 export async function updateSession(request: NextRequest) {
@@ -32,7 +33,8 @@ export async function updateSession(request: NextRequest) {
   if (data?.claims || isPublic || pathname.startsWith("/api/")) return response;
 
   const loginUrl = new URL("/login", request.url);
-  loginUrl.searchParams.set("next", pathname + search);
+  // 로그인하면 메모 페이지에서 시작합니다. 식당 상세나 공유 화면으로 들어온 경우에만 그 화면으로 돌아갑니다.
+  if (!MENU.some(({ href }) => href === pathname)) loginUrl.searchParams.set("next", pathname + search);
   const redirect = NextResponse.redirect(loginUrl);
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
   for (const key of ["cache-control", "expires", "pragma"]) {

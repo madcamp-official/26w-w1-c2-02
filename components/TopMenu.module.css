@@ -1,0 +1,23 @@
+.menu {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  background: Canvas;
+  border-bottom: 1px solid #ddd;
+}
+
+.menu a {
+  flex: 1;
+  padding: 14px 0;
+  border-bottom: 2px solid transparent;
+  color: #666;
+  text-align: center;
+  text-decoration: none;
+}
+
+.menu a[aria-current] {
+  border-bottom-color: currentColor;
+  color: CanvasText;
+  font-weight: bold;
+}
