@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const storeId = Number.isSafeInteger(body.storeId) ? (body.storeId as number) : null;
+  const storeId = text(body.storeId) || null;
   const name = text(body.name);
   if (storeId === null && !name) return error("식당 이름을 입력해 주세요.", 400);
   return Response.json(

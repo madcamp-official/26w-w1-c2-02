@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
-import { matchStore, type Store } from "./match-store.ts";
-import { createAdminClient } from "./supabase/admin.ts";
+import { fullName, matchStore, type Store } from "./match-store.ts";
 
 export type Place = {
   id: number;
@@ -23,23 +22,29 @@ type PlaceRow = {
   custom_name: string | null;
   custom_address: string | null;
   source_url: string | null;
-  store: (Omit<Place, "id" | "mapUrl"> & { link: { kakao_place_id: string; status: string } | null }) | null;
+  restaurant: {
+    name: string;
+    branch: string | null;
+    subcategory: string | null;
+    road_address: string | null;
+    lat: number | null;
+    lng: number | null;
+  } | null;
 };
 
 const PLACE_COLUMNS =
-  "id, kakao_place_id, custom_name, custom_address, source_url, store:stores(name, category, address, lat, lng, link:kakao_links(kakao_place_id, status))";
+  "id, kakao_place_id, custom_name, custom_address, source_url, restaurant:restaurants(name, branch, subcategory, road_address, lat, lng)";
 
 function toPlace(row: PlaceRow): Place {
-  const link = row.store?.link;
-  const kakaoPlaceId = row.kakao_place_id ?? (link?.status === "confirmed" ? link.kakao_place_id : null);
+  const { restaurant } = row;
   return {
     id: row.id,
-    name: row.store?.name ?? row.custom_name ?? "",
-    category: row.store?.category ?? null,
-    address: row.store?.address ?? row.custom_address,
-    lat: row.store?.lat ?? null,
-    lng: row.store?.lng ?? null,
-    mapUrl: kakaoPlaceId ? `https://map.kakao.com/link/map/${kakaoPlaceId}` : row.source_url,
+    name: restaurant ? fullName(restaurant) : (row.custom_name ?? ""),
+    category: restaurant?.subcategory ?? null,
+    address: restaurant?.road_address ?? row.custom_address,
+    lat: restaurant?.lat ?? null,
+    lng: restaurant?.lng ?? null,
+    mapUrl: row.kakao_place_id ? `https://map.kakao.com/link/map/${row.kakao_place_id}` : row.source_url,
   };
 }
 
@@ -89,7 +94,7 @@ export async function addVisit(db: SupabaseClient, placeId: number, memo: string
 }
 
 type NewPlace = {
-  store_id?: number;
+  restaurant_id?: string;
   kakao_place_id?: string | null;
   custom_name?: string;
   custom_address?: string | null;
@@ -98,7 +103,7 @@ type NewPlace = {
 
 // 이미 저장한 식당이면 새로 만들지 않고 기존 식당을 돌려줍니다.
 async function findSaved(db: SupabaseClient, place: NewPlace): Promise<number | null> {
-  for (const column of ["kakao_place_id", "store_id", "source_url"] as const) {
+  for (const column of ["kakao_place_id", "restaurant_id", "source_url"] as const) {
     const value = place[column];
     if (value == null) continue;
     const { data } = await db
@@ -135,35 +140,19 @@ export async function saveFromShare(db: SupabaseClient, text: string): Promise<S
   if (savedId !== null) return { status: "saved", placeId: savedId, alreadySaved: true };
 
   const match = await matchStore(db, share);
-  if ("store" in match) {
-    if (match.isNewLink) await linkKakaoId(match.store.id, share.kakaoPlaceId!);
-    return insertPlace(db, { ...source, store_id: match.store.id });
-  }
+  if ("store" in match) return insertPlace(db, { ...source, restaurant_id: match.store.id });
   if (match.candidates.length > 0 || !share.name) {
     return { status: "needs_input", share, candidates: match.candidates };
   }
-  // 통합 DB에 없는 가게는 공유된 이름과 주소를 그대로 저장합니다.
+  // 식당 목록에 없는 가게는 공유된 이름과 주소를 그대로 저장합니다.
   return insertPlace(db, { ...source, custom_name: share.name, custom_address: share.address });
 }
 
-// 카카오 매핑을 확정합니다. 이미 확정된 매핑은 바꾸지 않고, 실패해도 사용자의 저장은 계속합니다.
-async function linkKakaoId(storeId: number, kakaoPlaceId: string) {
-  try {
-    const db = createAdminClient();
-    const link = { store_id: storeId, kakao_place_id: kakaoPlaceId, status: "confirmed" };
-    await db.from("kakao_links").update(link).eq("store_id", storeId).eq("status", "candidate").throwOnError();
-    await db.from("kakao_links").upsert(link, { onConflict: "store_id", ignoreDuplicates: true }).throwOnError();
-  } catch (error) {
-    console.error("카카오 매핑을 저장하지 못했습니다.", error);
-  }
-}
-
 // 사용자가 후보에서 고르거나 이름을 직접 입력한 경우.
-// 사람의 선택은 틀릴 수 있어 공용 카카오 매핑은 바꾸지 않고, 본인 데이터에만 저장합니다.
 export async function saveFromChoice(
   db: SupabaseClient,
   choice: {
-    storeId: number | null;
+    storeId: string | null;
     name: string;
     address: string;
     kakaoPlaceId: string | null;
@@ -177,7 +166,7 @@ export async function saveFromChoice(
   return insertPlace(
     db,
     choice.storeId !== null
-      ? { ...source, store_id: choice.storeId }
+      ? { ...source, restaurant_id: choice.storeId }
       : { ...source, custom_name: choice.name, custom_address: choice.address || null },
   );
 }
