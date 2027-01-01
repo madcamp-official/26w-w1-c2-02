@@ -36,9 +36,7 @@ export async function matchStore(db: SupabaseClient, share: KakaoShare): Promise
   const address = share.address && addressKey(share.address);
   let atAddress: Store[] = [];
   if (address) {
-    const { data } = await db
-      .from("restaurants")
-      .select(COLUMNS)
+    const { data } = await selectRestaurants(db)
       .or(`address_key.eq.${address},lot_address_key.eq.${address}`)
       .overrideTypes<RestaurantRow[], { merge: false }>()
       .throwOnError();
@@ -57,9 +55,7 @@ export async function matchStore(db: SupabaseClient, share: KakaoShare): Promise
   if (sameName.length > 1) return { candidates: sameName.slice(0, MAX_CANDIDATES) };
 
   // 3. 이름만 같은 가게. 다른 지점일 수 있어 후보로만 보여 줍니다.
-  const { data } = await db
-    .from("restaurants")
-    .select(COLUMNS)
+  const { data } = await selectRestaurants(db)
     .eq("name_key", nameKey(name))
     .limit(MAX_CANDIDATES)
     .overrideTypes<RestaurantRow[], { merge: false }>()
@@ -79,13 +75,16 @@ async function findLinked(db: SupabaseClient, kakaoPlaceId: string, status: "con
     .throwOnError();
   if (links.length === 0) return [];
 
-  const { data } = await db
-    .from("restaurants")
-    .select(COLUMNS)
+  const { data } = await selectRestaurants(db)
     .in("restaurant_id", links.map((link) => link.restaurant_id))
     .overrideTypes<RestaurantRow[], { merge: false }>()
     .throwOnError();
   return data.map(toStore);
+}
+
+// 폐업한 가게는 뺍니다. 영업 여부를 모르는 가게(unknown이나 빈 값)는 남깁니다.
+function selectRestaurants(db: SupabaseClient) {
+  return db.from("restaurants").select(COLUMNS).isDistinct("status", "closed");
 }
 
 function toStore(row: RestaurantRow): Store {
