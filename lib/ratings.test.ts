@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanItemName, parseScores, parseVisit } from "./ratings.ts";
+import { cleanItemName, latestRating, parseScores, parseVisit } from "./ratings.ts";
 
 test("0.5~5.0점을 0.5점 단위로 받는다", () => {
   for (const score of [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]) {
@@ -25,6 +25,14 @@ test("메모와 평점 중 하나만 있어도 기록으로 받는다", () => {
   for (const body of [null, "x", [], {}, { memo: "  " }, { memo: 3 }, { scores: {} }, { memo: "좋음", scores: { "1": 6 } }]) {
     assert.ok("error" in parseVisit(body), JSON.stringify(body));
   }
+});
+
+test("평점이 있는 가장 최근 기록의 평균을 구한다", () => {
+  const visit = (...scores: number[]) => ({ ratings: scores.map((score) => ({ score })) });
+  assert.equal(latestRating([visit(4.5, 3), visit(1)]), 3.75);
+  assert.equal(latestRating([visit(), visit(2, 3, 4), visit(5)]), 3); // 메모만 남긴 기록은 건너뜀
+  assert.equal(latestRating([visit()]), null);
+  assert.equal(latestRating([]), null);
 });
 
 test("항목 이름의 공백과 자모 표기를 맞춘다", () => {

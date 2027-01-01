@@ -31,6 +31,12 @@ export function parseVisit(body: unknown): { memo: string; scores: Scores | null
   return { memo: text, scores: parsed };
 }
 
+// 평점이 있는 가장 최근 기록의 항목 평균. visits는 최근 순이어야 하고, 평점을 매긴 적이 없으면 null입니다.
+export function latestRating(visits: { ratings: { score: number }[] }[]): number | null {
+  const ratings = visits.find((visit) => visit.ratings.length > 0)?.ratings;
+  return ratings ? ratings.reduce((sum, { score }) => sum + score, 0) / ratings.length : null;
+}
+
 // 앞뒤 공백과 한글 자모 표기 차이 때문에 같은 이름이 두 번 들어가지 않게 합니다.
 export function cleanItemName(name: string): string {
   return name.normalize("NFC").trim().replace(/\s+/g, " ");

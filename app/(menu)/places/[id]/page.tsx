@@ -4,7 +4,7 @@ import DeleteButton from "@/components/DeleteButton";
 import MemoForm from "@/components/MemoForm";
 import MemoItem from "@/components/MemoItem";
 import { getPlace, listVisits } from "@/lib/places";
-import { listRatingItems } from "@/lib/ratings";
+import { latestRating, listRatingItems } from "@/lib/ratings";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function PlacePage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +18,7 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
     listRatingItems(db),
   ]);
   if (!place) notFound();
+  const rating = latestRating(visits);
 
   return (
     <main>
@@ -26,6 +27,8 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
       </p>
       <h1>{place.name}</h1>
       <dl>
+        <dt>최근 평점</dt>
+        <dd>{rating !== null ? `★ ${rating.toFixed(1)}` : "아직 없음"}</dd>
         <dt>분류</dt>
         <dd>{place.category ?? "정보 없음"}</dd>
         <dt>주소</dt>

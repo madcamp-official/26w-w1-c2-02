@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
-import type { RatingItem, Scores } from "./ratings.ts";
+import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
 
 export type Place = {
   id: number;
@@ -11,6 +11,12 @@ export type Place = {
   lat: number | null;
   lng: number | null;
   mapUrl: string | null;
+};
+// 목록에 보여 주고 정렬할 때 쓰는 값까지 담은 식당
+export type PlaceSummary = Place & {
+  rating: number | null; // 평점이 있는 가장 최근 기록의 평균
+  lastVisit: { id: number; visited_on: string } | null;
+  recordCount: number;
 };
 export type Rating = RatingItem & { score: number };
 export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
@@ -52,14 +58,27 @@ function toPlace(row: PlaceRow): Place {
 
 // 아래 조회에는 user_id 조건이 없습니다. DB의 권한 규칙(RLS)이 본인 것만 돌려줍니다.
 
-export async function listPlaces(db: SupabaseClient): Promise<Place[]> {
+type PlaceSummaryRow = PlaceRow & { visits: { id: number; visited_on: string; ratings: { score: number }[] }[] };
+
+// 최근 저장 순
+export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
   const { data } = await db
     .from("places")
-    .select(PLACE_COLUMNS)
+    .select(`${PLACE_COLUMNS}, visits(id, visited_on, ratings(score))`)
     .order("created_at", { ascending: false })
-    .overrideTypes<PlaceRow[], { merge: false }>()
+    .order("visited_on", { referencedTable: "visits", ascending: false })
+    .order("id", { referencedTable: "visits", ascending: false })
+    .overrideTypes<PlaceSummaryRow[], { merge: false }>()
     .throwOnError();
-  return data.map(toPlace);
+  return data.map((row) => {
+    const last = row.visits.at(0);
+    return {
+      ...toPlace(row),
+      rating: latestRating(row.visits),
+      lastVisit: last ? { id: last.id, visited_on: last.visited_on } : null,
+      recordCount: row.visits.length,
+    };
+  });
 }
 
 export async function getPlace(db: SupabaseClient, placeId: number): Promise<Place | null> {

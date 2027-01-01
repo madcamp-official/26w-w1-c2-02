@@ -1,8 +1,10 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
 import AndroidInstall from "@/components/AndroidInstall";
 import LogoutButton from "@/components/LogoutButton";
+import PlaceList from "@/components/PlaceList";
 import SavePlace from "@/components/SavePlace";
 import { listPlaces } from "@/lib/places";
+import { SORT_COOKIE, toSort } from "@/lib/sort-places";
 import { createClient } from "@/lib/supabase/server";
 
 // 메모 페이지(메인)
@@ -12,6 +14,7 @@ export default async function MemoPage() {
     listPlaces(db),
     db.from("profiles").select("nickname").maybeSingle<{ nickname: string }>(),
   ]);
+  const savedSort = toSort((await cookies()).get(SORT_COOKIE)?.value);
 
   return (
     <main>
@@ -25,16 +28,11 @@ export default async function MemoPage() {
       <AndroidInstall />
 
       <h2>내 식당 ({places.length})</h2>
-      {places.length === 0 && <p>아직 저장한 식당이 없습니다.</p>}
-      <ul>
-        {places.map((place) => (
-          <li key={place.id}>
-            <Link href={`/places/${place.id}`}>{place.name}</Link>
-            {place.category && ` · ${place.category}`}
-            {place.address && ` · ${place.address}`}
-          </li>
-        ))}
-      </ul>
+      {places.length > 0 ? (
+        <PlaceList places={places} savedSort={savedSort} />
+      ) : (
+        <p>아직 저장한 식당이 없습니다.</p>
+      )}
     </main>
   );
 }
