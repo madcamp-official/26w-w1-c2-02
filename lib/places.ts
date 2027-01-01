@@ -23,14 +23,15 @@ type PlaceRow = {
   custom_name: string | null;
   custom_address: string | null;
   source_url: string | null;
-  store: (Omit<Place, "id" | "mapUrl"> & { kakao_place_id: string | null }) | null;
+  store: (Omit<Place, "id" | "mapUrl"> & { link: { kakao_place_id: string; status: string } | null }) | null;
 };
 
 const PLACE_COLUMNS =
-  "id, kakao_place_id, custom_name, custom_address, source_url, store:stores(name, category, address, lat, lng, kakao_place_id)";
+  "id, kakao_place_id, custom_name, custom_address, source_url, store:stores(name, category, address, lat, lng, link:kakao_links(kakao_place_id, status))";
 
 function toPlace(row: PlaceRow): Place {
-  const kakaoPlaceId = row.kakao_place_id ?? row.store?.kakao_place_id;
+  const link = row.store?.link;
+  const kakaoPlaceId = row.kakao_place_id ?? (link?.status === "confirmed" ? link.kakao_place_id : null);
   return {
     id: row.id,
     name: row.store?.name ?? row.custom_name ?? "",
@@ -145,22 +146,20 @@ export async function saveFromShare(db: SupabaseClient, text: string): Promise<S
   return insertPlace(db, { ...source, custom_name: share.name, custom_address: share.address });
 }
 
-// 통합 DB에 카카오 ID를 채웁니다. 실패해도 사용자의 저장은 계속합니다.
+// 카카오 매핑을 확정합니다. 이미 확정된 매핑은 바꾸지 않고, 실패해도 사용자의 저장은 계속합니다.
 async function linkKakaoId(storeId: number, kakaoPlaceId: string) {
   try {
-    await createAdminClient()
-      .from("stores")
-      .update({ kakao_place_id: kakaoPlaceId })
-      .eq("id", storeId)
-      .is("kakao_place_id", null)
-      .throwOnError();
+    const db = createAdminClient();
+    const link = { store_id: storeId, kakao_place_id: kakaoPlaceId, status: "confirmed" };
+    await db.from("kakao_links").update(link).eq("store_id", storeId).eq("status", "candidate").throwOnError();
+    await db.from("kakao_links").upsert(link, { onConflict: "store_id", ignoreDuplicates: true }).throwOnError();
   } catch (error) {
-    console.error("통합 DB에 카카오 ID를 채우지 못했습니다.", error);
+    console.error("카카오 매핑을 저장하지 못했습니다.", error);
   }
 }
 
 // 사용자가 후보에서 고르거나 이름을 직접 입력한 경우.
-// 사람의 선택은 틀릴 수 있어 통합 DB의 카카오 ID는 바꾸지 않고, 본인 데이터에만 저장합니다.
+// 사람의 선택은 틀릴 수 있어 공용 카카오 매핑은 바꾸지 않고, 본인 데이터에만 저장합니다.
 export async function saveFromChoice(
   db: SupabaseClient,
   choice: {

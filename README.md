@@ -154,7 +154,9 @@ npm run import:stores -- scripts/sample-stores.csv
 npm run dev
 ```
 
-- **실제 가게 데이터:** 공공데이터포털에서 "소상공인시장진흥공단_상가(상권)정보" CSV를 받아 같은 명령으로 넣습니다.
+- **실제 가게 데이터:** 대전 식당 목록은 `stores`, 카카오 ID 매핑은 `kakao_links` 테이블에 따로 넣습니다. 두 파일은 저장소에 없으므로 팀원에게 받아 아래 순서로 실행합니다.
+  1. `npm run import:stores -- restaurants.csv` (공공데이터포털의 "소상공인시장진흥공단_상가(상권)정보" CSV도 됩니다)
+  2. `npm run import:links -- kakao_links.csv`
 - **검사:** `npm test`(링크·주소 처리), `npm run typecheck`(타입)
 - **카카오 로그인:** Supabase 대시보드에서 Kakao 로그인을 켜고 "Allow users without an email"을 허용해야 합니다. 그 전에는 이메일로 가입해 쓸 수 있습니다.
 - **배포할 때:** Supabase의 Redirect URLs에 `https://배포주소/**`를 추가합니다.

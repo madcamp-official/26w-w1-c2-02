@@ -12,7 +12,8 @@
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
-    "import:stores": "node --env-file=.env.local scripts/import-stores.ts"
+    "import:stores": "node --env-file=.env.local scripts/import-stores.ts",
+    "import:links": "node --env-file=.env.local scripts/import-kakao-links.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
