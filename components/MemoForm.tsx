@@ -8,7 +8,7 @@ import { postJson } from "./post-json";
 import RatingInputs from "./RatingInputs";
 import { useDraft } from "./use-draft";
 
-// 오늘의 평점과 메모를 한 번에 저장합니다.
+// 오늘의 기록. 평점과 메모를 함께 적고, 저장을 누르면 기록 하나로 남습니다.
 export default function MemoForm({ placeId, ratingItems }: { placeId: number; ratingItems: RatingItem[] }) {
   const router = useRouter();
   const { draft, updateDraft, clearDraft } = useDraft(placeId);
@@ -36,7 +36,7 @@ export default function MemoForm({ placeId, ratingItems }: { placeId: number; ra
 
   return (
     <form onSubmit={submit}>
-      <h2>오늘의 평점</h2>
+      <h2>오늘의 기록</h2>
       <RatingInputs
         items={ratingItems}
         scores={draft.scores}
@@ -49,15 +49,16 @@ export default function MemoForm({ placeId, ratingItems }: { placeId: number; ra
           평점 항목이 없습니다. <Link href="/mypage">마이페이지</Link>에서 추가할 수 있습니다.
         </p>
       )}
-
-      <h2>오늘의 메모</h2>
       <p>
-        <textarea
-          aria-label="메모"
-          rows={4}
-          value={draft.memo}
-          onChange={(event) => updateDraft({ ...draft, memo: event.target.value })}
-        />
+        <label>
+          메모
+          <br />
+          <textarea
+            rows={4}
+            value={draft.memo}
+            onChange={(event) => updateDraft({ ...draft, memo: event.target.value })}
+          />
+        </label>
       </p>
       <button type="submit" disabled={busy}>
         {busy ? "저장 중" : "저장"}
