@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AndroidInstall from "@/components/AndroidInstall";
 import LogoutButton from "@/components/LogoutButton";
 import SavePlace from "@/components/SavePlace";
 import { listPlaces } from "@/lib/places";
@@ -20,6 +21,7 @@ export default async function HomePage() {
 
       <h2>식당 추가</h2>
       <SavePlace />
+      <AndroidInstall />
 
       <h2>내 식당 ({places.length})</h2>
       {places.length === 0 && <p>아직 저장한 식당이 없습니다.</p>}
