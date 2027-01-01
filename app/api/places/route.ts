@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 // 식당 저장
-// - 공유한 글: { text }
+// - 붙여넣은 카카오맵 링크: { text }
 // - 후보 선택: { storeId, kakaoPlaceId, sourceUrl }
 // - 직접 입력: { name, address, kakaoPlaceId, sourceUrl }
 export async function POST(request: Request) {
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const shared = text(body.text);
   if (shared) {
-    if (shared.length > MAX_SHARE_LENGTH) return error("공유한 글이 너무 깁니다.", 400);
+    if (shared.length > MAX_SHARE_LENGTH) return error("붙여넣은 내용이 너무 깁니다.", 400);
     try {
       return Response.json(await saveFromShare(db, shared));
     } catch (cause) {

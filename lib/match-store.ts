@@ -25,25 +25,10 @@ export function fullName({ name, branch }: { name: string; branch: string | null
 
 // 공유된 식당을 식당 목록(restaurants)에서 찾습니다. 확실할 때만 하나로 정합니다.
 export async function matchStore(db: SupabaseClient, share: KakaoShare): Promise<Match> {
-  // 1. 카카오 ID의 매핑이 확정된 가게. 후보(candidate)는 틀릴 수 있어 쓰지 않습니다.
+  // 1. 카카오 ID의 매핑이 확정된 가게.
   if (share.kakaoPlaceId) {
-    const { data: link } = await db
-      .from("kakao_links")
-      .select("restaurant_id")
-      .eq("kakao_place_id", share.kakaoPlaceId)
-      .eq("status", "confirmed")
-      .limit(1)
-      .maybeSingle<{ restaurant_id: string }>()
-      .throwOnError();
-    if (link) {
-      const { data } = await db
-        .from("restaurants")
-        .select(COLUMNS)
-        .eq("restaurant_id", link.restaurant_id)
-        .maybeSingle<RestaurantRow>()
-        .throwOnError();
-      if (data) return { store: toStore(data) };
-    }
+    const confirmed = await findLinked(db, share.kakaoPlaceId, "confirmed");
+    if (confirmed.length > 0) return { store: confirmed[0] };
   }
 
   // 2. 주소가 같은 가게 중에서 이름이 같은 곳. address_key 등은 DB가 계산해 주는 비교용 값입니다.
@@ -59,7 +44,13 @@ export async function matchStore(db: SupabaseClient, share: KakaoShare): Promise
       .throwOnError();
     atAddress = data.map(toStore);
   }
-  if (!name) return { candidates: atAddress.slice(0, MAX_CANDIDATES) };
+  if (!name) {
+    // 링크만 붙여넣으면 이름과 주소가 없습니다. 매핑 후보는 틀릴 수 있어 사용자가 고르게 합니다.
+    if (atAddress.length === 0 && share.kakaoPlaceId) {
+      return { candidates: await findLinked(db, share.kakaoPlaceId, "candidate") };
+    }
+    return { candidates: atAddress.slice(0, MAX_CANDIDATES) };
+  }
 
   const sameName = atAddress.filter((store) => isSameName(store.name, name));
   if (sameName.length === 1) return { store: sameName[0] };
@@ -74,6 +65,27 @@ export async function matchStore(db: SupabaseClient, share: KakaoShare): Promise
     .overrideTypes<RestaurantRow[], { merge: false }>()
     .throwOnError();
   return { candidates: data.map(toStore) };
+}
+
+// kakao_links에서 이 카카오 ID와 연결된 가게를 찾습니다.
+async function findLinked(db: SupabaseClient, kakaoPlaceId: string, status: "confirmed" | "candidate"): Promise<Store[]> {
+  const { data: links } = await db
+    .from("kakao_links")
+    .select("restaurant_id")
+    .eq("kakao_place_id", kakaoPlaceId)
+    .eq("status", status)
+    .limit(MAX_CANDIDATES)
+    .overrideTypes<{ restaurant_id: string }[], { merge: false }>()
+    .throwOnError();
+  if (links.length === 0) return [];
+
+  const { data } = await db
+    .from("restaurants")
+    .select(COLUMNS)
+    .in("restaurant_id", links.map((link) => link.restaurant_id))
+    .overrideTypes<RestaurantRow[], { merge: false }>()
+    .throwOnError();
+  return data.map(toStore);
 }
 
 function toStore(row: RestaurantRow): Store {
