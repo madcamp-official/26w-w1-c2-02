@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
+import { kindLabel } from "./kinds.ts";
+import type { ManualPlace } from "./manual-place.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
 import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
 import type { StatsPlace } from "./stats.ts";
@@ -30,6 +32,7 @@ type PlaceRow = {
   kakao_place_id: string | null;
   custom_name: string | null;
   custom_address: string | null;
+  custom_category: string | null;
   source_url: string | null;
   restaurant: {
     name: string;
@@ -42,14 +45,14 @@ type PlaceRow = {
 };
 
 const PLACE_COLUMNS =
-  "id, kakao_place_id, custom_name, custom_address, source_url, restaurant:restaurants(name, branch, subcategory, road_address, lat, lng)";
+  "id, kakao_place_id, custom_name, custom_address, custom_category, source_url, restaurant:restaurants(name, branch, subcategory, road_address, lat, lng)";
 
 function toPlace(row: PlaceRow): Place {
   const { restaurant } = row;
   return {
     id: row.id,
     name: restaurant ? fullName(restaurant) : (row.custom_name ?? ""),
-    category: restaurant?.subcategory ?? null,
+    category: restaurant ? restaurant.subcategory : row.custom_category && kindLabel(row.custom_category),
     address: restaurant?.road_address ?? row.custom_address,
     lat: restaurant?.lat ?? null,
     lng: restaurant?.lng ?? null,
@@ -107,7 +110,7 @@ export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]>
     return {
       id,
       name,
-      kind: row.kind?.category ?? null,
+      kind: row.kind ? row.kind.category : row.custom_category,
       lat,
       lng,
       visits: row.visits.map(({ visited_on, ratings }) => ({ visited_on, ratings: ratings.map(toRating) })),
@@ -199,6 +202,7 @@ type NewPlace = {
   kakao_place_id?: string | null;
   custom_name?: string;
   custom_address?: string | null;
+  custom_category?: string | null;
   source_url?: string | null;
 };
 
@@ -242,32 +246,35 @@ export async function saveFromShare(db: SupabaseClient, text: string): Promise<S
 
   const match = await matchStore(db, share);
   if ("store" in match) return insertPlace(db, { ...source, restaurant_id: match.store.id });
-  if (match.candidates.length > 0 || !share.name) {
-    return { status: "needs_input", share, candidates: match.candidates };
-  }
-  // 식당 목록에 없는 가게는 공유된 이름과 주소를 그대로 저장합니다.
-  return insertPlace(db, { ...source, custom_name: share.name, custom_address: share.address });
+  // 식당 목록에서 하나로 정하지 못하면, 공유된 이름과 주소를 채운 등록 창을 띄워 사용자가 확인하게 합니다.
+  return { status: "needs_input", share, candidates: match.candidates };
 }
 
-// 사용자가 후보에서 고르거나 이름을 직접 입력한 경우.
-export async function saveFromChoice(
-  db: SupabaseClient,
-  choice: {
-    storeId: string | null;
-    name: string;
-    address: string;
-    kakaoPlaceId: string | null;
-    sourceUrl: string | null;
-  },
-): Promise<SaveResult> {
-  const source = {
-    kakao_place_id: choice.kakaoPlaceId && /^\d{1,20}$/.test(choice.kakaoPlaceId) ? choice.kakaoPlaceId : null,
-    source_url: choice.sourceUrl && (parseKakaoUrl(choice.sourceUrl)?.href ?? null),
-  };
-  return insertPlace(
-    db,
-    choice.storeId !== null
-      ? { ...source, restaurant_id: choice.storeId }
-      : { ...source, custom_name: choice.name, custom_address: choice.address || null },
-  );
+type Source = { kakaoPlaceId: string | null; sourceUrl: string | null };
+
+// 앞서 읽은 링크의 정보. 화면을 거쳐 돌아온 값이라 다시 확인합니다.
+const toSource = ({ kakaoPlaceId, sourceUrl }: Source) => ({
+  kakao_place_id: kakaoPlaceId && /^\d{1,20}$/.test(kakaoPlaceId) ? kakaoPlaceId : null,
+  source_url: sourceUrl && (parseKakaoUrl(sourceUrl)?.href ?? null),
+});
+
+// 사용자가 후보에서 고른 경우
+export function saveFromChoice(db: SupabaseClient, storeId: string, source: Source): Promise<SaveResult> {
+  return insertPlace(db, { ...toSource(source), restaurant_id: storeId });
+}
+
+// 사용자가 등록 창에 직접 적은 경우. 공유한 링크를 그대로 두었으면 source를 쓰고, 링크를 새로 적었으면 그 링크를 읽습니다.
+export async function saveManual(db: SupabaseClient, place: ManualPlace, source: Source): Promise<SaveResult> {
+  let from = toSource(source);
+  if (place.link === null) from = { kakao_place_id: null, source_url: null };
+  else if (place.link !== source.sourceUrl) {
+    const share = await readShare(place.link);
+    from = { kakao_place_id: share.kakaoPlaceId, source_url: share.url };
+  }
+  return insertPlace(db, {
+    ...from,
+    custom_name: place.name,
+    custom_address: place.address,
+    custom_category: place.category,
+  });
 }

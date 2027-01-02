@@ -40,8 +40,8 @@ const { data: items } = await db.from("rating_items").select("id").eq("is_active
 const step = Math.max(1, Math.floor(restaurants.length / MAX_RESTAURANTS));
 const picked = restaurants.filter((_, index) => index % step === 0).slice(0, MAX_RESTAURANTS);
 const newPlaces = [
-  ...picked.map(({ restaurant_id }) => ({ restaurant_id, custom_name: null })),
-  { restaurant_id: null, custom_name: "직접 입력한 식당" },
+  ...picked.map(({ restaurant_id }) => ({ restaurant_id, custom_name: null, custom_category: null })),
+  { restaurant_id: null, custom_name: "직접 입력한 식당", custom_category: "한식" },
 ].map((place) => ({ ...place, created_at: daysAgo(450 + Math.floor(random() * 120)).toISOString() }));
 
 await db.from("places").delete().gt("id", 0).throwOnError(); // 권한 규칙(RLS) 때문에 테스트 계정의 식당만 지워집니다.

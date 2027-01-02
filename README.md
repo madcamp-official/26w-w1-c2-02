@@ -172,6 +172,9 @@ npm install
 # 로컬 DB 실행 (처음에는 이미지를 내려받느라 오래 걸립니다)
 npm run db:start
 
+# 이미 쓰던 로컬 DB에 새로 추가된 supabase/migrations 적용 (데이터는 그대로 남습니다)
+npm run db:migrate
+
 # 환경 설정: db:start가 출력한 Publishable 키와 Secret 키를 .env.local에 넣습니다
 cp .env.example .env.local
 
@@ -186,10 +189,10 @@ npm run dev
   - `npm run import:restaurants -- restaurants.csv`
   - `npm run import:links -- kakao_links.csv`
 - **통계 확인용 가짜 기록:** `npm run seed:visits`를 실행하면 내 컴퓨터의 DB에 테스트 계정과 1년 남짓한 방문 기록이 생깁니다. 로그인할 이메일과 비밀번호는 실행 결과에 나옵니다.
-- **검사:** `npm test`(링크·주소 처리, 통계·지도 계산), `npm run typecheck`(타입)
+- **검사:** `npm test`(링크·주소 처리, 직접 등록, 통계·지도 계산), `npm run typecheck`(타입)
 - **카카오 로그인:** Supabase 대시보드에서 Kakao 로그인을 켜고 "Allow users without an email"을 허용해야 합니다. 그 전에는 이메일로 가입해 쓸 수 있습니다.
 - **안드로이드 공유 메뉴:** HTTPS로 배포한 주소를 안드로이드 Chrome에서 열어 설치해야 카카오맵 공유 메뉴에 나타납니다.
-- **배포할 때:** Supabase의 Redirect URLs에 `https://배포주소/**`를 추가합니다.
+- **배포할 때:** 새로 추가된 `supabase/migrations`를 실제 서비스 DB에 먼저 적용한 뒤 코드를 올립니다. Supabase의 Redirect URLs에 `https://배포주소/**`를 추가합니다.
 
 ### 기술 스택
 

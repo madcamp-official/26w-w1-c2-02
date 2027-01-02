@@ -1,9 +1,11 @@
 // 통계 계산. DB를 직접 읽지 않고, lib/places.ts의 listStatsPlaces가 준 값으로만 계산합니다.
 
+import { kindLabel } from "./kinds.ts";
+
 export type StatsPlace = {
   id: number;
   name: string;
-  kind: string | null; // 음식 종류(대분류). 직접 입력한 식당은 null입니다.
+  kind: string | null; // 음식 종류(대분류). 모르면 null입니다.
   lat: number | null;
   lng: number | null;
   visits: StatsVisit[]; // 최근 순
@@ -24,8 +26,6 @@ export type Stats = {
 };
 
 const NO_KIND = "분류 없음";
-// 상가 데이터의 분류 이름 중 그대로 보여 주면 알아보기 어려운 것만 바꿉니다.
-const KIND_LABELS: Record<string, string> = { 비알코올: "카페·음료" };
 
 // 방문한 날짜 목록(최근 순). 같은 날 기록을 여러 번 남겨도 방문은 한 번으로 봅니다.
 export function visitDays(place: StatsPlace): string[] {
@@ -96,7 +96,7 @@ function getTimeline(days: string[], period: Period): Bar[] {
 function getKinds(visits: { kind: string | null; count: number }[], total: number): Stats["kinds"] {
   const counts = new Map<string, number>();
   for (const { kind, count } of visits) {
-    const label = kind ? (KIND_LABELS[kind] ?? kind) : NO_KIND;
+    const label = kind ? kindLabel(kind) : NO_KIND;
     counts.set(label, (counts.get(label) ?? 0) + count);
   }
   return [...counts]

@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test \"lib/*.test.ts\"",
     "db:start": "supabase start",
+    "db:migrate": "supabase migration up",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
     "import:restaurants": "node --env-file=.env.local scripts/import-csv.ts restaurants",
