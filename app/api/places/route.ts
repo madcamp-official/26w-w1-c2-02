@@ -1,6 +1,6 @@
 import { ShareError } from "@/lib/kakao";
-import { parseManualPlace } from "@/lib/manual-place";
 import { listPlaces, saveFromChoice, saveFromShare, saveManual, type SaveResult } from "@/lib/places";
+import { NAME_REQUIRED, parsePlaceInput } from "@/lib/place-input";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const MAX_SHARE_LENGTH = 2000;
@@ -18,7 +18,7 @@ export async function GET() {
 // 식당 저장
 // - 붙여넣은 카카오맵 링크: { text }
 // - 후보 선택: { storeId, kakaoPlaceId, sourceUrl }
-// - 직접 등록: { name, category, address, link, kakaoPlaceId, sourceUrl }
+// - 직접 등록: { name, category, subcategory, address, link, kakaoPlaceId, sourceUrl }
 export async function POST(request: Request) {
   const db = await createClient();
   if (!(await getUserId(db))) return error("로그인이 필요합니다.", 401);
@@ -34,9 +34,10 @@ export async function POST(request: Request) {
   const storeId = text(body.storeId);
   if (storeId) return respond(() => saveFromChoice(db, storeId, source));
 
-  const place = parseManualPlace(body);
-  if ("error" in place) return error(place.error, 400);
-  return respond(() => saveManual(db, place, source));
+  const input = parsePlaceInput(body);
+  if ("error" in input) return error(input.error, 400);
+  if (!input.name) return error(NAME_REQUIRED, 400);
+  return respond(() => saveManual(db, input, source));
 }
 
 // 링크를 읽다가 난 오류는 사용자에게 그대로 보여 줍니다.

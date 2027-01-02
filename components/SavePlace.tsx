@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SaveResult } from "@/lib/places";
-import PlaceFormDialog, { type PlaceInput } from "./PlaceFormDialog";
+import PlaceFormDialog from "./PlaceFormDialog";
 import { postJson } from "./post-json";
 
 type NeedsInput = Extract<SaveResult, { status: "needs_input" }>;
@@ -97,13 +97,14 @@ export default function SavePlace({ sharedText }: { sharedText?: string }) {
 
       {dialog && (
         <PlaceFormDialog
+          title="음식점 등록"
           initial={{ name: share?.name ?? "", address: share?.address ?? "", link: share?.url ?? "" }}
           candidates={dialog === "blank" ? [] : dialog.candidates}
           fromLink={dialog !== "blank"}
           busy={busy}
           message={message}
           onPick={(store) => save({ ...source, storeId: store.id })}
-          onSubmit={(input: PlaceInput) => save({ ...source, ...input })}
+          onSubmit={(input) => save({ ...source, ...input })}
           onClose={() => openDialog(null)}
         />
       )}

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
+import { parseKakaoUrl, readShare, ShareError, type KakaoShare } from "./kakao.ts";
 import { kindLabel } from "./kinds.ts";
-import type { ManualPlace } from "./manual-place.ts";
+import { toCustomValues, type CustomValues, type Original, type PlaceInput } from "./place-input.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
 import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
 import type { StatsPlace } from "./stats.ts";
@@ -14,6 +14,11 @@ export type Place = {
   lat: number | null;
   lng: number | null;
   mapUrl: string | null;
+};
+// 수정 창에 채울 값까지 담은 식당
+export type PlaceDetail = Place & {
+  custom: { category: string | null; subcategory: string | null }; // 사용자가 고른 업종
+  original: Original | null; // 식당 목록에 있는 가게의 원래 값. 직접 등록한 식당은 null입니다.
 };
 // 목록에 보여 주고 정렬할 때 쓰는 값까지 담은 식당
 export type PlaceSummary = Place & {
@@ -33,10 +38,12 @@ type PlaceRow = {
   custom_name: string | null;
   custom_address: string | null;
   custom_category: string | null;
+  custom_subcategory: string | null;
   source_url: string | null;
   restaurant: {
     name: string;
     branch: string | null;
+    category: string | null;
     subcategory: string | null;
     road_address: string | null;
     lat: number | null;
@@ -45,15 +52,18 @@ type PlaceRow = {
 };
 
 const PLACE_COLUMNS =
-  "id, kakao_place_id, custom_name, custom_address, custom_category, source_url, restaurant:restaurants(name, branch, subcategory, road_address, lat, lng)";
+  "id, kakao_place_id, custom_name, custom_address, custom_category, custom_subcategory, source_url, restaurant:restaurants(name, branch, category, subcategory, road_address, lat, lng)";
 
+// 사용자가 고친 값(custom_)이 있으면 식당 목록의 값보다 먼저 씁니다. 식당 목록은 모두가 함께 쓰므로 고치지 않습니다.
 function toPlace(row: PlaceRow): Place {
   const { restaurant } = row;
   return {
     id: row.id,
-    name: restaurant ? fullName(restaurant) : (row.custom_name ?? ""),
-    category: restaurant ? restaurant.subcategory : row.custom_category && kindLabel(row.custom_category),
-    address: restaurant?.road_address ?? row.custom_address,
+    name: row.custom_name ?? (restaurant ? fullName(restaurant) : ""),
+    category: row.custom_category
+      ? (row.custom_subcategory ?? kindLabel(row.custom_category))
+      : (restaurant?.subcategory ?? null),
+    address: restaurant ? restaurant.road_address : row.custom_address,
     lat: restaurant?.lat ?? null,
     lng: restaurant?.lng ?? null,
     mapUrl: row.kakao_place_id ? `https://map.kakao.com/link/map/${row.kakao_place_id}` : row.source_url,
@@ -90,7 +100,6 @@ export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
 
 // 통계에 쓰는 내 식당 전체와 방문 기록
 type StatsPlaceRow = PlaceRow & {
-  kind: { category: string | null } | null;
   visits: { visited_on: string; ratings: { score: number; item: { id: number; is_active: boolean } }[] }[];
 };
 
@@ -98,7 +107,7 @@ export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]>
   const { data } = await db
     .from("places")
     .select(
-      `${PLACE_COLUMNS}, kind:restaurants(category), visits(id, visited_on, ratings(score, item:rating_items(id, is_active)))`,
+      `${PLACE_COLUMNS}, visits(id, visited_on, ratings(score, item:rating_items(id, is_active)))`,
     )
     .order("created_at", { ascending: false })
     .order("visited_on", { referencedTable: "visits", ascending: false })
@@ -110,7 +119,7 @@ export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]>
     return {
       id,
       name,
-      kind: row.kind ? row.kind.category : row.custom_category,
+      kind: row.custom_category ?? row.restaurant?.category ?? null,
       lat,
       lng,
       visits: row.visits.map(({ visited_on, ratings }) => ({ visited_on, ratings: ratings.map(toRating) })),
@@ -118,14 +127,28 @@ export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]>
   });
 }
 
-export async function getPlace(db: SupabaseClient, placeId: number): Promise<Place | null> {
+async function findPlaceRow(db: SupabaseClient, placeId: number): Promise<PlaceRow | null> {
   const { data } = await db
     .from("places")
     .select(PLACE_COLUMNS)
     .eq("id", placeId)
     .maybeSingle<PlaceRow>()
     .throwOnError();
-  return data && toPlace(data);
+  return data;
+}
+
+const toOriginal = ({ restaurant }: PlaceRow): Original | null =>
+  restaurant && { name: fullName(restaurant), category: restaurant.category, subcategory: restaurant.subcategory };
+
+export async function getPlace(db: SupabaseClient, placeId: number): Promise<PlaceDetail | null> {
+  const row = await findPlaceRow(db, placeId);
+  return (
+    row && {
+      ...toPlace(row),
+      custom: { category: row.custom_category, subcategory: row.custom_subcategory },
+      original: toOriginal(row),
+    }
+  );
 }
 
 const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name, is_active))";
@@ -197,12 +220,9 @@ export async function deletePlace(db: SupabaseClient, placeId: number): Promise<
   return data.length > 0;
 }
 
-type NewPlace = {
+type NewPlace = Partial<CustomValues> & {
   restaurant_id?: string;
   kakao_place_id?: string | null;
-  custom_name?: string;
-  custom_address?: string | null;
-  custom_category?: string | null;
   source_url?: string | null;
 };
 
@@ -264,17 +284,35 @@ export function saveFromChoice(db: SupabaseClient, storeId: string, source: Sour
 }
 
 // 사용자가 등록 창에 직접 적은 경우. 공유한 링크를 그대로 두었으면 source를 쓰고, 링크를 새로 적었으면 그 링크를 읽습니다.
-export async function saveManual(db: SupabaseClient, place: ManualPlace, source: Source): Promise<SaveResult> {
-  let from = toSource(source);
-  if (place.link === null) from = { kakao_place_id: null, source_url: null };
-  else if (place.link !== source.sourceUrl) {
-    const share = await readShare(place.link);
-    from = { kakao_place_id: share.kakaoPlaceId, source_url: share.url };
-  }
-  return insertPlace(db, {
-    ...from,
-    custom_name: place.name,
-    custom_address: place.address,
-    custom_category: place.category,
-  });
+export async function saveManual(db: SupabaseClient, input: PlaceInput, source: Source): Promise<SaveResult> {
+  const from = input.link !== null && input.link === source.sourceUrl ? toSource(source) : await readLink(input.link);
+  return insertPlace(db, { ...from, ...toCustomValues(input, null) });
+}
+
+async function readLink(link: string | null) {
+  const share = link === null ? null : await readShare(link);
+  return { kakao_place_id: share?.kakaoPlaceId ?? null, source_url: share?.url ?? null };
+}
+
+// 식당 정보를 고칩니다. 링크를 그대로 두었으면 카카오 장소 연결도 그대로 둡니다.
+// 없는 식당이거나 남의 것이면 false, 직접 등록한 식당의 이름을 비웠으면 "name_required"를 돌려줍니다.
+export async function updatePlace(
+  db: SupabaseClient,
+  placeId: number,
+  input: PlaceInput,
+): Promise<boolean | "name_required"> {
+  const row = await findPlaceRow(db, placeId);
+  if (!row) return false;
+  const original = toOriginal(row);
+  if (!original && !input.name) return "name_required";
+
+  const link = input.link === toPlace(row).mapUrl ? {} : await readLink(input.link);
+  const { data, error } = await db
+    .from("places")
+    .update({ ...toCustomValues(input, original), ...link })
+    .eq("id", placeId)
+    .select("id");
+  if (error?.code === "23505") throw new ShareError("이미 저장한 다른 식당의 카카오맵 링크입니다.");
+  if (error) throw error;
+  return data.length > 0;
 }

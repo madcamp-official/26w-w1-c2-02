@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import DeleteButton from "@/components/DeleteButton";
+import EditPlace from "@/components/EditPlace";
 import MemoForm from "@/components/MemoForm";
 import MemoItem from "@/components/MemoItem";
 import RatingTrend from "@/components/RatingTrend";
@@ -46,6 +47,8 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
           </a>
         </p>
       )}
+
+      <EditPlace place={place} />
 
       <MemoForm placeId={place.id} ratingItems={ratingItems} />
 

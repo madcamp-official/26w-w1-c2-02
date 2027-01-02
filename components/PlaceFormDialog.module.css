@@ -49,6 +49,10 @@
   font-size: 16px;
 }
 
+.form small {
+  color: #666;
+}
+
 .form p {
   margin: 0;
 }
