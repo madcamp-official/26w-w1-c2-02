@@ -9,14 +9,6 @@ export default function LoginForm({ next }: { next: string }) {
 
   const callbackUrl = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
-  async function loginWithKakao() {
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "kakao",
-      options: { redirectTo: callbackUrl() },
-    });
-    if (error) setMessage("카카오 로그인을 시작하지 못했습니다.");
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -38,11 +30,6 @@ export default function LoginForm({ next }: { next: string }) {
 
   return (
     <>
-      <p>
-        <button type="button" onClick={loginWithKakao}>
-          카카오로 로그인
-        </button>
-      </p>
       <form onSubmit={submit}>
         <p>
           <label>

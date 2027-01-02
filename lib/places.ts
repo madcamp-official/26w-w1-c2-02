@@ -25,6 +25,8 @@ export type PlaceSummary = Place & {
   rating: number | null; // 최근 평균 평점. latestRating 참고
   lastVisit: { id: number; visited_on: string } | null;
   recordCount: number;
+  kind: string | null; 
+  hasMemo: boolean;
 };
 export type Rating = RatingItem & { is_active: boolean; score: number };
 export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
@@ -73,14 +75,14 @@ function toPlace(row: PlaceRow): Place {
 // 아래 조회에는 user_id 조건이 없습니다. DB의 권한 규칙(RLS)이 본인 것만 돌려줍니다.
 
 type PlaceSummaryRow = PlaceRow & {
-  visits: { id: number; visited_on: string; ratings: { score: number; item: { is_active: boolean } }[] }[];
+  visits: { id: number; visited_on: string; memo: string; ratings: { score: number; item: { is_active: boolean } }[] }[];
 };
 
 // 최근 저장 순
 export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
   const { data } = await db
     .from("places")
-    .select(`${PLACE_COLUMNS}, visits(id, visited_on, ratings(score, item:rating_items(is_active)))`)
+    .select(`${PLACE_COLUMNS}, visits(id, visited_on, memo, ratings(score, item:rating_items(is_active)))`)
     .order("created_at", { ascending: false })
     .order("visited_on", { referencedTable: "visits", ascending: false })
     .order("id", { referencedTable: "visits", ascending: false })
@@ -94,6 +96,8 @@ export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
       rating: latestRating(visits),
       lastVisit: last ? { id: last.id, visited_on: last.visited_on } : null,
       recordCount: visits.length,
+      kind: row.custom_category ?? row.restaurant?.category ?? null,
+      hasMemo: visits.some(({memo}) => memo!==""),
     };
   });
 }
