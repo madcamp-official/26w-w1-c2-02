@@ -5,7 +5,7 @@ import { toCustomValues, type CustomValues, type Original, type PlaceInput } fro
 import { fullName, matchStore, type Store } from "./match-store.ts";
 import { listPhotoPaths, removeFiles, signPhotos, type Photo, type PhotoRow } from "./photos.ts";
 import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
-import type { StatsPlace } from "./stats.ts";
+import type { RecommendPlace } from "./recommend.ts";
 
 export type Place = {
   id: number;
@@ -103,12 +103,12 @@ export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
   });
 }
 
-// 통계에 쓰는 내 식당 전체와 방문 기록
+// 통계와 추천에 쓰는 내 식당 전체와 방문 기록
 type StatsPlaceRow = PlaceRow & {
   visits: { visited_on: string; ratings: { score: number; item: { id: number; is_active: boolean } }[] }[];
 };
 
-export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]> {
+export async function listStatsPlaces(db: SupabaseClient): Promise<RecommendPlace[]> {
   const { data } = await db
     .from("places")
     .select(
@@ -120,11 +120,14 @@ export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]>
     .overrideTypes<StatsPlaceRow[], { merge: false }>()
     .throwOnError();
   return data.map((row) => {
-    const { id, name, lat, lng } = toPlace(row);
+    const { id, name, category, address, lat, lng } = toPlace(row);
     return {
       id,
       name,
+      category,
+      address,
       kind: row.custom_category ?? row.restaurant?.category ?? null,
+      sub: row.custom_category ? row.custom_subcategory : (row.restaurant?.subcategory ?? null),
       lat,
       lng,
       visits: row.visits.map(({ visited_on, ratings }) => ({ visited_on, ratings: ratings.map(toRating) })),

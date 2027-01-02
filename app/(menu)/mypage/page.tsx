@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { LocationSetting } from "@/components/LocationConsent";
 import RatingItemEditor from "@/components/RatingItemEditor";
+import { getLocationConsent } from "@/lib/profile";
 import { listRatingItems } from "@/lib/ratings";
 import { createClient } from "@/lib/supabase/server";
 import AndroidInstall from "@/components/AndroidInstall";
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "마이페이지" };
 
 export default async function MyPage() {
   const db = await createClient();
+  const [ratingItems, locationConsent] = await Promise.all([listRatingItems(db), getLocationConsent(db)]);
   return (
     <main>
       <h1>마이페이지</h1>
@@ -19,7 +22,11 @@ export default async function MyPage() {
         있습니다.
       </p>
       <AndroidInstall />
-      <RatingItemEditor items={await listRatingItems(db)} />
+      <RatingItemEditor items={ratingItems} />
+
+      <h2>위치 정보</h2>
+      <LocationSetting saved={locationConsent} />
+
       <LogoutButton />
     </main>
   );
