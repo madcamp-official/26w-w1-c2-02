@@ -1,7 +1,12 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { mockEnabled } from "@/lib/mock/enabled";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path === "/mock" || path.startsWith("/mock/")) {
+    return mockEnabled() ? NextResponse.next() : new NextResponse(null, { status: 404 });
+  }
   return updateSession(request);
 }
 

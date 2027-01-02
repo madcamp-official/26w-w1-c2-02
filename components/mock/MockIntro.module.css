@@ -1,0 +1,188 @@
+/* The shared entry layout has 20px inline gutters. Bleed only this screen. */
+.intro.intro.intro {
+  --paper: #f4e5d5;
+  --ink: #272a25;
+  --accent: #8c3e2c;
+  --gutter: clamp(18px, 6.154vw, 28px);
+  --size: clamp(94px, min(35.385vw, 18.649dvh), 164px);
+  --pitch: calc(var(--size) * 1.116);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  margin-inline: -20px;
+  padding: 0;
+  height: 100dvh;
+  min-height: 0;
+  background: #f8f6f2;
+  color: var(--ink);
+  font-family: "Noto Sans KR", system-ui, sans-serif;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+}
+
+.heading {
+  flex: none;
+  padding: clamp(12px, calc(10dvh - 50px), 40px) var(--gutter) 0;
+}
+
+.logo {
+  color: var(--accent);
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 36px;
+}
+
+.intro.intro .heading h1 {
+  margin: clamp(8px, calc(6dvh - 28px), 24px) 0 0;
+  font-size: clamp(26px, min(7.7vw, 4.06dvh), 32px);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.carousel {
+  --step: 3.71s;
+  --cycle: calc(4 * var(--step));
+  /* Open on the focused first dish, as in the Figma frame. */
+  --start: -2.29s;
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: calc(var(--size) * 1.522);
+  margin-block: clamp(4px, calc(5dvh - 25px), 22px) clamp(18px, calc(10dvh - 48px), 38px);
+  overflow: hidden;
+}
+
+.track {
+  position: relative;
+  width: var(--pitch);
+  height: var(--size);
+  animation: slide var(--cycle) cubic-bezier(.4, 0, .2, 1) var(--start) infinite;
+}
+
+.slot {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.photo {
+  width: var(--size);
+  height: var(--size);
+  border-radius: 12.32%;
+  background: url("/mock/food-sheet.png") no-repeat;
+  background-size: 200% 200%;
+  opacity: .42;
+  animation: focusDish var(--cycle) ease-in-out infinite;
+}
+
+/* One pitch per quarter cycle. Movement lasts 1.65s of each 3.71s. */
+@keyframes slide {
+  0% { transform: translateX(100%); }
+  11.1186%, 25% { transform: translateX(0); }
+  36.1186%, 50% { transform: translateX(-100%); }
+  61.1186%, 75% { transform: translateX(-200%); }
+  86.1186%, 100% { transform: translateX(-300%); }
+}
+
+/* Arrival + 0.22s pause, 0.42s bounce, 1.10s hold, 0.32s release. */
+@keyframes focusDish {
+  0%, 12.6011%, 25%, 100% { transform: scale(1); opacity: .42; }
+  14.1509% { transform: scale(1.24); opacity: 1; }
+  14.9596% { transform: scale(1.17); opacity: 1; }
+  15.4313%, 22.8437% { transform: scale(1.2); opacity: 1; }
+}
+
+.paper {
+  flex: 1 0 auto;
+  position: relative;
+  padding: clamp(32px, 5.405dvh, 48px) 12px 14px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.binding {
+  position: absolute;
+  inset: -12px var(--gutter) auto;
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 3px;
+}
+
+.binding span {
+  display: grid;
+  justify-items: center;
+  width: 17px;
+  height: 33px;
+}
+
+.binding span::before,
+.binding span::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 8px;
+}
+
+.binding span::before {
+  align-self: end;
+  width: 17px;
+  height: 9px;
+  background: #d6b9a4;
+}
+
+.binding span::after {
+  box-sizing: border-box;
+  width: 12px;
+  height: 28px;
+  border: 4px solid #9c3524;
+}
+
+.copy {
+  color: #362c27;
+  font-size: clamp(14px, 4.11vw, 16px);
+  line-height: 26px;
+  font-weight: 500;
+}
+
+.copy b {
+  display: block;
+  margin-top: 8px;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+  padding: 8px var(--gutter) calc(clamp(12px, 2.703dvh, 24px) + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+}
+
+.intro .actions a {
+  display: grid;
+  place-items: center;
+  min-height: clamp(48px, 7.568dvh, 56px);
+  padding: 8px;
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #cdbfb1;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.intro .actions a:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track, .photo { animation: none; }
+  .slot:nth-child(5) .photo { transform: scale(1.2); opacity: 1; }
+}

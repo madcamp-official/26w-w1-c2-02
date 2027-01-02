@@ -1,0 +1,79 @@
+body:has(.mock){margin:0;background:#f8f6f2}
+body:has(.mock dialog[open]){overflow:hidden}
+.mock{--red:#9c3524;--line:#e3d8cb;--safe:env(safe-area-inset-bottom,0px);color:#292d2b;font:16px/1.5 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.mock *{box-sizing:border-box;min-width:0}
+.mock header,.mock main{max-width:600px;margin:auto;padding:12px 16px}
+.mock header,.mock .row,.mock .inline,.mock .setting{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mock .row{flex-wrap:wrap}
+.mock header,.mock .entry strong{font-size:21px;font-weight:800;color:var(--red)}
+.mock header{border-bottom:1px solid var(--line)}
+.mock main{padding-bottom:calc(100px + var(--safe))}
+.mock main:has(.fab){padding-bottom:calc(166px + var(--safe))}
+.mock main:has(.account,.entry){padding:0 20px}
+.mock nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,600px);display:flex;background:white;border-top:1px solid var(--line);padding:4px 0 calc(4px + var(--safe));z-index:3}
+.mock nav a{flex:1;display:grid;justify-items:center;gap:3px;padding:8px 0;font-size:13px;color:#655e59;text-decoration:none}
+.mock nav a[aria-current]{color:var(--red);font-weight:800;background:#fbefe4;border-radius:12px}
+.mock a,.mock .plain{color:var(--red)}
+.mock h1{font-size:24px;margin:10px 0}
+.mock h2{font-size:18px;margin:12px 0 6px}
+.mock small{display:block;font-size:14px;color:#695c50}
+.mock article,.mock details{padding:14px;background:white;border-radius:14px;margin:12px 0}
+.mock summary,.mock button{cursor:pointer}
+.mock summary{padding:6px 0}
+.mock input,.mock textarea,.mock select,.mock button,.mock footer a{max-width:100%;font:inherit;border:1px solid #cdbfb1;border-radius:10px;min-height:48px;color:inherit;background:#fff;padding:10px;margin:4px 0}
+.mock input:not([type=checkbox]),.mock textarea,.mock select,.mock .wide,.mock form .primary{display:block;width:100%}
+.mock input[type=checkbox]{min-height:20px;width:20px;height:20px;accent-color:var(--red)}
+.mock label{display:block;margin:8px 0}
+.mock .inline>input,.mock .inline>select,.mock .inline>.name{flex:1}
+.mock .inline>button:not(.name){flex-shrink:0}
+.mock button+button{margin-left:4px}
+.mock .primary,.mock button[aria-pressed=true]{background:var(--red);color:white;border-color:var(--red)}
+.mock .plain{border:0;background:transparent;padding:4px}
+.mock .name{font-size:18px;text-align:left;font-weight:700}
+.mock .more{width:48px;font-size:23px}
+.mock button:disabled{opacity:.55}
+.mock .fab{position:fixed;right:max(16px,calc(50% - 284px));bottom:calc(82px + var(--safe));border-radius:28px;padding:12px 20px;z-index:2;box-shadow:0 3px 12px #49221633}
+.mock .cards article{margin:0;padding:10px 4px 16px;background:transparent;border-bottom:1px solid var(--line);border-radius:0}
+.mock .cards small{margin-top:4px}
+.mock .tag{display:inline-block;background:#f4e5d5;color:#803323;padding:4px 8px;margin:3px;border-radius:8px;font-size:14px}
+.mock .grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr))}
+.mock .totals{grid-template-columns:1fr 1fr}
+.mock progress{display:block;width:100%;accent-color:var(--red)}
+.mock dialog{width:min(100%,580px);max-width:100%;max-height:92dvh;inset:auto 0 0;margin:0 auto;background:white;color:inherit;border:0;border-radius:22px 22px 0 0;padding:0 16px calc(20px + var(--safe));overflow-y:auto;overscroll-behavior:contain;scroll-padding:80px 0 28px}
+.mock dialog::backdrop{background:#2d1d1766}
+.mock .sheetTitle{position:sticky;top:0;z-index:1;background:white;border-bottom:1px solid var(--line);flex-wrap:nowrap;padding:6px 0}
+.mock .sheetTitle button{flex:none}
+.mock dialog article,.mock .editor{border-top:1px solid var(--line);border-radius:0;padding:8px 0}
+.mock dialog details{padding:4px 0}
+.mock .rating{padding:8px 0;border-top:1px solid var(--line)}
+.mock .stars{display:flex;align-items:center}
+.mock .stars span{position:relative;flex:1;display:flex;height:48px}
+.mock .stars svg{position:absolute;width:100%;height:36px;top:6px;pointer-events:none}
+.mock .stars span button{flex:1;margin:0;padding:0;background:none;border:none}
+.mock .stars>button{width:48px;font-size:14px}
+.mock .photos{display:flex;flex-wrap:wrap;gap:6px}
+.mock .photos img{display:block;width:96px;max-width:100%;height:96px;object-fit:cover;border-radius:6px}
+.mock .entry,.mock .account{min-height:100dvh;padding:24px 0 calc(24px + var(--safe))}
+.mock .entry{display:flex;flex-direction:column}
+.mock .entry h1{margin:12dvh 0 0;font-size:clamp(28px,7.6vw,36px);line-height:1.35}
+.mock .entry p{margin-bottom:32px;color:#665449}
+.mock .feature,.mock .check{display:flex;align-items:center;gap:12px;min-height:48px}
+.mock .feature svg{color:var(--red);flex:none}
+.mock footer{margin-top:auto;padding-top:24px}
+.mock footer a,.mock .account>a{display:block;text-align:center;min-height:48px;padding:12px}
+.mock footer a{text-decoration:none;font-weight:700;margin:10px 0}
+.mock .account>a:first-child{text-align:left;padding-left:0}
+.mock .notice{background:#f4e5d5;padding:12px;border-radius:10px;font-size:14px}
+.mock .account .primary{margin-top:20px}
+.mock .setting,.mock .settings>details{background:transparent;width:100%;border:none;border-bottom:1px solid var(--line);padding:12px 0;margin:0;border-radius:0}
+.mock .settings>h2{margin-top:24px;color:var(--red);font-size:15px}
+.mock [role=alert]{color:var(--red)}
+.mock dialog input,.mock dialog textarea{scroll-margin-block:16px}
+.mock input[type=file]{overflow:hidden}
+.mock input[type=date],.mock input[type=month]{min-width:0}
+.mock .stars span button:focus-visible{outline:2px solid var(--red);z-index:1}
+.mock .sheetTitle h2{max-height:20dvh;overflow:auto}
+@media(max-height:520px){
+ .mock main:has(input:focus) .fab{display:none}
+ .mock dialog{max-height:98dvh}
+}
