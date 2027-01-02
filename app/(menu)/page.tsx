@@ -1,6 +1,4 @@
 import { cookies } from "next/headers";
-import AndroidInstall from "@/components/AndroidInstall";
-import LogoutButton from "@/components/LogoutButton";
 import PlaceList from "@/components/PlaceList";
 import SavePlace from "@/components/SavePlace";
 import { listPlaces } from "@/lib/places";
@@ -20,12 +18,11 @@ export default async function MemoPage() {
     <main>
       <h1>맛집 기록</h1>
       <p>
-        {profile?.nickname} 님 <LogoutButton />
+        {profile?.nickname} 님 
       </p>
 
       <h2>식당 추가</h2>
       <SavePlace />
-      <AndroidInstall />
 
       <h2>내 식당 ({places.length})</h2>
       {places.length > 0 ? (

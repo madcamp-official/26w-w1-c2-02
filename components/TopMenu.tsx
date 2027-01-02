@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/install-prompt";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MENU } from "@/lib/menu";

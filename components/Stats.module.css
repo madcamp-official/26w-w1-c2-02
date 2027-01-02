@@ -1,0 +1,89 @@
+.page {
+  max-width: 640px;
+}
+
+.summary {
+  display: flex;
+  gap: 40px;
+}
+
+.summary dt {
+  color: #666;
+}
+
+.summary dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: bold;
+}
+
+.timeline,
+.kinds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline {
+  display: flex;
+}
+
+.timeline li {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* 위쪽 여백은 가장 높은 막대의 숫자가 들어갈 자리입니다. */
+.column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 140px;
+  padding-top: 20px;
+  border-bottom: 1px solid #ccc;
+}
+
+.columnFill {
+  flex: 0 0 auto;
+  width: calc(100% - 2px);
+  max-width: 24px;
+  height: calc((100% - 18px) * var(--ratio));
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: #257de0;
+}
+
+.tick {
+  display: block;
+  height: 1.5em;
+  padding-top: 4px;
+  color: #666;
+  white-space: nowrap;
+}
+
+.kinds li {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr) 7em;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.track {
+  display: block;
+}
+
+.trackFill {
+  display: block;
+  width: calc(100% * var(--ratio));
+  height: 16px;
+  border-radius: 0 4px 4px 0;
+  background: #257de0;
+}
+
+.value {
+  white-space: nowrap;
+}

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { PlaceSummary } from "@/lib/places";
 import { SORT_COOKIE, sortPlaces, SORTS, toSort, type Sort } from "@/lib/sort-places";
+import {filterPlaces, MEMO_FILTERS, NO_FILTER, type MemoFilter} from "@/lib/filter-places";
+import { KINDS } from "@/lib/kinds";
 
 const readCookie = () => document.cookie.match(new RegExp(`(?:^|; )${SORT_COOKIE}=([^;]*)`))?.[1];
 
@@ -16,9 +18,40 @@ export default function PlaceList({ places, savedSort }: { places: PlaceSummary[
     setSort(next);
     document.cookie = `${SORT_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
   }
+  const [filter, setFilter]=useState(NO_FILTER);
+  const kinds = KINDS.filter(({value})=>places.some((place)=>place.kind===value));
+  const shown = sortPlaces(filterPlaces(places, filter), sort);
 
   return (
     <>
+    <p>
+      <label>
+        검색{" "}
+        <input
+          type="search"
+          placeholder="식당 이름"
+          value={filter.query}
+          onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+        />
+      </label>
+    </p>
+      <label>
+        음식 종류{" "}
+        <select value={filter.kind} onChange={(event) => setFilter({ ...filter, kind: event.target.value })}>
+        <option value="">전체</option>
+        {kinds.map(({ value, label }) => (
+          <option key={value} value={value}>{label}</option>
+        ))}
+      </select>
+    </label>{" "}
+    <label>
+      메모{" "}
+      <select value={filter.memo} onChange={(event) => setFilter({ ...filter, memo: event.target.value as MemoFilter })}>
+      {MEMO_FILTERS.map(({ value, label }) => (
+      <option key={value} value={value}>{label}</option>
+      ))}
+    </select>
+  </label>{" "}
       <label>
         정렬{" "}
         <select value={sort} onChange={(event) => change(toSort(event.target.value))}>
@@ -29,8 +62,9 @@ export default function PlaceList({ places, savedSort }: { places: PlaceSummary[
           ))}
         </select>
       </label>
+      {shown.length===0 && <p>조건에 맞는 식당이 없습니다.</p>}
       <ul>
-        {sortPlaces(places, sort).map((place) => (
+        {shown.map((place) => (
           <li key={place.id}>
             <Link href={`/places/${place.id}`}>{place.name}</Link>
             {place.rating !== null && ` ★ ${place.rating.toFixed(1)}`}

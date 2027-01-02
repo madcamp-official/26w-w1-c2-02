@@ -33,7 +33,12 @@ export function getPlaceId(url: URL): string | null {
   return id && /^\d{1,20}$/.test(id) ? id : null;
 }
 
-// 공유된 글에서 링크를 뺀 나머지 줄을 이름과 주소로 나눕니다.
+// 주소가 시작되는 곳. "대전 유성구", "대전광역시 유성구", "충남 공주시", "세종특별자치시 한누리대로"
+const ADDRESS_START =
+  /(?<=^|\s)(?:(?:서울|부산|대구|인천|광주|대전|울산|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청[남북]|전라[남북]|경상[남북])(?:특별시|광역시|특별자치도|도)?\s+\S+[시군구]|세종(?:특별자치시|시)?\s+\S+[로길동리읍면])(?=\s|$)/;
+
+// 공유된 글에서 링크를 뺀 나머지를 이름과 주소로 나눕니다.
+// 안드로이드(삼성)는 이름, 주소, 링크를, 아이폰은 이름과 링크만 줍니다. 줄바꿈 없이 한 줄로 붙어 오기도 합니다.
 export function parseShareText(text: string): Pick<KakaoShare, "name" | "address"> {
   const lines = text
     .replace(/https?:\/\/\S+/g, "\n")
@@ -41,8 +46,14 @@ export function parseShareText(text: string): Pick<KakaoShare, "name" | "address
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  const address = lines.find((line) => addressKey(line)) ?? null;
-  return { name: lines.find((line) => line !== address && !addressKey(line)) ?? null, address };
+  // 건물번호가 있는 줄을 먼저 찾고, 없으면 둘째 줄부터 지역 이름으로 시작하는 줄을 주소로 봅니다.
+  const addressLine =
+    lines.find((line) => addressKey(line)) ?? lines.slice(1).find((line) => line.search(ADDRESS_START) === 0) ?? null;
+  const name = lines.find((line) => line !== addressLine && !addressKey(line)) ?? null;
+  if (!addressLine) return { name, address: null };
+
+  const start = Math.max(addressLine.search(ADDRESS_START), 0);
+  return { name: name ?? (addressLine.slice(0, start).trim() || null), address: addressLine.slice(start) };
 }
 
 // 단축 링크가 처음 이동하는 주소를 가져옵니다. 그 뒤로는 따라가지 않습니다.

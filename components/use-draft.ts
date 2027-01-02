@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from "react";
 import type { Scores } from "@/lib/ratings";
 
 // 아직 저장하지 않은 평점과 메모를 식당별로 보관합니다.
-// 마이페이지에 다녀오거나 새로 고쳐도 남고, 브라우저 탭을 닫으면 지워집니다.
+// 마이페이지에 다녀오거나 새로 고쳐도 남고, 브라우저 탭을 닫으면 지워집니다. 고른 사진은 커서 보관하지 않습니다.
 type Draft = { scores: Scores; memo: string };
 
 const KEY = "drafts";

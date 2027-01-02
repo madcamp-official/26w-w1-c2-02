@@ -10,10 +10,12 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test \"lib/*.test.ts\"",
     "db:start": "supabase start",
+    "db:migrate": "supabase migration up",
     "db:reset": "supabase db reset",
     "db:stop": "supabase stop",
     "import:restaurants": "node --env-file=.env.local scripts/import-csv.ts restaurants",
-    "import:links": "node --env-file=.env.local scripts/import-csv.ts kakao_links"
+    "import:links": "node --env-file=.env.local scripts/import-csv.ts kakao_links",
+    "seed:visits": "node --env-file=.env.local scripts/seed-visits.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
