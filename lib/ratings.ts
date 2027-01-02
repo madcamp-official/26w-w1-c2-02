@@ -31,10 +31,14 @@ export function parseVisit(body: unknown): { memo: string; scores: Scores | null
   return { memo: text, scores: parsed };
 }
 
-// 평점이 있는 가장 최근 기록의 항목 평균. visits는 최근 순이어야 하고, 평점을 매긴 적이 없으면 null입니다.
-export function latestRating(visits: { ratings: { score: number }[] }[]): number | null {
-  const ratings = visits.find((visit) => visit.ratings.length > 0)?.ratings;
-  return ratings ? ratings.reduce((sum, { score }) => sum + score, 0) / ratings.length : null;
+// 지금 사용하는 항목의 평점이 있는 가장 최근 기록에서, 그 항목들의 평균을 구합니다. 뺀 항목의 평점은 세지 않습니다.
+// visits는 최근 순이어야 하고, 해당하는 평점이 없으면 null입니다.
+export function latestRating(visits: { ratings: { score: number; is_active: boolean }[] }[]): number | null {
+  for (const { ratings } of visits) {
+    const active = ratings.filter((rating) => rating.is_active);
+    if (active.length > 0) return active.reduce((sum, { score }) => sum + score, 0) / active.length;
+  }
+  return null;
 }
 
 // 앞뒤 공백과 한글 자모 표기 차이 때문에 같은 이름이 두 번 들어가지 않게 합니다.

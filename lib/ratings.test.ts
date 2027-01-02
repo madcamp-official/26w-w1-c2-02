@@ -28,11 +28,19 @@ test("메모와 평점 중 하나만 있어도 기록으로 받는다", () => {
 });
 
 test("평점이 있는 가장 최근 기록의 평균을 구한다", () => {
-  const visit = (...scores: number[]) => ({ ratings: scores.map((score) => ({ score })) });
+  const visit = (...scores: number[]) => ({ ratings: scores.map((score) => ({ score, is_active: true })) });
   assert.equal(latestRating([visit(4.5, 3), visit(1)]), 3.75);
   assert.equal(latestRating([visit(), visit(2, 3, 4), visit(5)]), 3); // 메모만 남긴 기록은 건너뜀
   assert.equal(latestRating([visit()]), null);
   assert.equal(latestRating([]), null);
+});
+
+test("평균에서 뺀 항목의 평점은 세지 않는다", () => {
+  const active = (score: number) => ({ score, is_active: true });
+  const removed = (score: number) => ({ score, is_active: false });
+  assert.equal(latestRating([{ ratings: [active(4), removed(1), active(3)] }]), 3.5);
+  assert.equal(latestRating([{ ratings: [removed(1)] }, { ratings: [active(5), removed(2)] }]), 5); // 뺀 항목만 있는 기록은 건너뜀
+  assert.equal(latestRating([{ ratings: [removed(1)] }]), null);
 });
 
 test("항목 이름의 공백과 자모 표기를 맞춘다", () => {

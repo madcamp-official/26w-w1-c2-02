@@ -14,11 +14,11 @@ export type Place = {
 };
 // 목록에 보여 주고 정렬할 때 쓰는 값까지 담은 식당
 export type PlaceSummary = Place & {
-  rating: number | null; // 평점이 있는 가장 최근 기록의 평균
+  rating: number | null; // 최근 평균 평점. latestRating 참고
   lastVisit: { id: number; visited_on: string } | null;
   recordCount: number;
 };
-export type Rating = RatingItem & { score: number };
+export type Rating = RatingItem & { is_active: boolean; score: number };
 export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
 export type SaveResult =
   | { status: "saved"; placeId: number; alreadySaved: boolean }
@@ -58,25 +58,28 @@ function toPlace(row: PlaceRow): Place {
 
 // 아래 조회에는 user_id 조건이 없습니다. DB의 권한 규칙(RLS)이 본인 것만 돌려줍니다.
 
-type PlaceSummaryRow = PlaceRow & { visits: { id: number; visited_on: string; ratings: { score: number }[] }[] };
+type PlaceSummaryRow = PlaceRow & {
+  visits: { id: number; visited_on: string; ratings: { score: number; item: { is_active: boolean } }[] }[];
+};
 
 // 최근 저장 순
 export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
   const { data } = await db
     .from("places")
-    .select(`${PLACE_COLUMNS}, visits(id, visited_on, ratings(score))`)
+    .select(`${PLACE_COLUMNS}, visits(id, visited_on, ratings(score, item:rating_items(is_active)))`)
     .order("created_at", { ascending: false })
     .order("visited_on", { referencedTable: "visits", ascending: false })
     .order("id", { referencedTable: "visits", ascending: false })
     .overrideTypes<PlaceSummaryRow[], { merge: false }>()
     .throwOnError();
   return data.map((row) => {
-    const last = row.visits.at(0);
+    const visits = row.visits.map((visit) => ({ ...visit, ratings: visit.ratings.map(toRating) }));
+    const last = visits.at(0);
     return {
       ...toPlace(row),
-      rating: latestRating(row.visits),
+      rating: latestRating(visits),
       lastVisit: last ? { id: last.id, visited_on: last.visited_on } : null,
-      recordCount: row.visits.length,
+      recordCount: visits.length,
     };
   });
 }
@@ -91,13 +94,14 @@ export async function getPlace(db: SupabaseClient, placeId: number): Promise<Pla
   return data && toPlace(data);
 }
 
-const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name))";
+const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name, is_active))";
 
-type VisitRow = Omit<Visit, "ratings"> & { ratings: { score: number; item: RatingItem }[] };
+type VisitRow = Omit<Visit, "ratings"> & { ratings: { score: number; item: Omit<Rating, "score"> }[] };
+
+const toRating = <Item>({ score, item }: { score: number; item: Item }) => ({ ...item, score });
 
 function toVisit(row: VisitRow): Visit {
-  const ratings = row.ratings.map(({ score, item }) => ({ ...item, score }));
-  return { ...row, ratings: ratings.sort((a, b) => a.id - b.id) };
+  return { ...row, ratings: row.ratings.map(toRating).sort((a, b) => a.id - b.id) };
 }
 
 export async function listVisits(db: SupabaseClient, placeId: number): Promise<Visit[]> {
