@@ -3,6 +3,7 @@ import { parseKakaoUrl, readShare, ShareError, type KakaoShare } from "./kakao.t
 import { kindLabel } from "./kinds.ts";
 import { toCustomValues, type CustomValues, type Original, type PlaceInput } from "./place-input.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
+import { listPhotoPaths, removeFiles, signPhotos, type Photo, type PhotoRow } from "./photos.ts";
 import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
 import type { StatsPlace } from "./stats.ts";
 
@@ -29,7 +30,7 @@ export type PlaceSummary = Place & {
   hasMemo: boolean;
 };
 export type Rating = RatingItem & { is_active: boolean; score: number };
-export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
+export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[]; photos: Photo[] };
 export type SaveResult =
   | { status: "saved"; placeId: number; alreadySaved: boolean }
   | { status: "needs_input"; share: KakaoShare; candidates: Store[] };
@@ -155,14 +156,26 @@ export async function getPlace(db: SupabaseClient, placeId: number): Promise<Pla
   );
 }
 
-const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name, is_active))";
+const VISIT_COLUMNS =
+  "id, visited_on, memo, ratings(score, item:rating_items(id, name, is_active)), photos:visit_photos(id, path)";
 
-type VisitRow = Omit<Visit, "ratings"> & { ratings: { score: number; item: Omit<Rating, "score"> }[] };
+type VisitRow = Omit<Visit, "ratings" | "photos"> & {
+  ratings: { score: number; item: Omit<Rating, "score"> }[];
+  photos: PhotoRow[];
+};
 
 const toRating = <Item>({ score, item }: { score: number; item: Item }) => ({ ...item, score });
 
-function toVisit(row: VisitRow): Visit {
-  return { ...row, ratings: row.ratings.map(toRating).sort((a, b) => a.id - b.id) };
+async function toVisits(db: SupabaseClient, rows: VisitRow[]): Promise<Visit[]> {
+  const urls = await signPhotos(db, rows.flatMap((row) => row.photos.map(({ path }) => path)));
+  return rows.map((row) => ({
+    ...row,
+    ratings: row.ratings.map(toRating).sort((a, b) => a.id - b.id),
+    photos: row.photos
+      .map(({ id, path }) => ({ id, url: urls.get(path) ?? "" }))
+      .filter(({ url }) => url !== "") // 파일이 없는 사진은 보여 주지 않습니다.
+      .sort((a, b) => a.id - b.id),
+  }));
 }
 
 export async function listVisits(db: SupabaseClient, placeId: number): Promise<Visit[]> {
@@ -174,7 +187,7 @@ export async function listVisits(db: SupabaseClient, placeId: number): Promise<V
     .order("id", { ascending: false })
     .overrideTypes<VisitRow[], { merge: false }>()
     .throwOnError();
-  return data.map(toVisit);
+  return toVisits(db, data);
 }
 
 // 방문 기록(메모와 평점)을 저장합니다. visitId가 null이면 기존 기록을 덮어쓰지 않고 오늘(한국 시간) 기록을 새로 만듭니다.
@@ -203,11 +216,12 @@ export async function saveVisit(
     .eq("id", savedId)
     .single<VisitRow>()
     .throwOnError();
-  return toVisit(data);
+  return (await toVisits(db, [data]))[0];
 }
 
 // 지운 것이 있으면 true. 없는 기록이거나 남의 기록이면 아무것도 지우지 않고 false를 돌려줍니다.
 export async function deleteVisit(db: SupabaseClient, placeId: number, visitId: number): Promise<boolean> {
+  const paths = await listPhotoPaths(db, "visit_id", visitId);
   const { data } = await db
     .from("visits")
     .delete()
@@ -215,13 +229,18 @@ export async function deleteVisit(db: SupabaseClient, placeId: number, visitId: 
     .eq("place_id", placeId)
     .select("id")
     .throwOnError();
-  return data.length > 0;
+  if (data.length === 0) return false;
+  await removeFiles(db, paths);
+  return true;
 }
 
-// 식당을 지우면 그 식당의 메모도 DB가 함께 지웁니다(on delete cascade).
+// 식당을 지우면 그 식당의 메모도 DB가 함께 지웁니다(on delete cascade). 사진 파일은 DB 밖에 있어 따로 지웁니다.
 export async function deletePlace(db: SupabaseClient, placeId: number): Promise<boolean> {
+  const paths = await listPhotoPaths(db, "visit.place_id", placeId);
   const { data } = await db.from("places").delete().eq("id", placeId).select("id").throwOnError();
-  return data.length > 0;
+  if (data.length === 0) return false;
+  await removeFiles(db, paths);
+  return true;
 }
 
 type NewPlace = Partial<CustomValues> & {

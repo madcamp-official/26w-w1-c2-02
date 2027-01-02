@@ -22,6 +22,21 @@ function sendJson<T>(method: "POST" | "PATCH", url: string, body: unknown): Prom
 export const postJson = <T>(url: string, body: unknown) => sendJson<T>("POST", url, body);
 export const patchJson = <T>(url: string, body: unknown) => sendJson<T>("PATCH", url, body);
 
+// 기록에 사진을 한 장씩 차례로 올리고, 올리지 못한 사진만 돌려줍니다.
+export async function uploadPhotos(visitUrl: string, photos: Blob[]): Promise<Blob[]> {
+  const failed: Blob[] = [];
+  for (const photo of photos) {
+    const body = new FormData();
+    body.set("photo", photo);
+    try {
+      await send(`${visitUrl}/photos`, { method: "POST", body }, "사진을 올리지 못했습니다.");
+    } catch {
+      failed.push(photo);
+    }
+  }
+  return failed;
+}
+
 export async function sendDelete(url: string): Promise<void> {
   await send(url, { method: "DELETE" }, "삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 }

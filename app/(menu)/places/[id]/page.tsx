@@ -69,6 +69,7 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
               url={`/api/places/${place.id}/visits/${visit.id}`}
               memo={visit.memo}
               ratings={visit.ratings}
+              photos={visit.photos}
               ratingItems={ratingItems}
             />
           </li>

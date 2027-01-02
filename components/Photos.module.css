@@ -1,0 +1,28 @@
+.picker {
+  margin: 16px 0;
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  width: 112px;
+}
+
+.photos img {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 8px;
+  background: #eee;
+  object-fit: cover;
+}
