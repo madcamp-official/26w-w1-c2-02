@@ -25,7 +25,7 @@
 - **목적:** 지도 앱(현재 카카오맵 한정)에서 장소 정보를 가져와 자신만의 맛집 데이터베이스를 구축하고, 개인적인 평가를 기반으로 상황과 취향에 맞는 장소를 추후 재발견할 수 있도록 한다.
 
 - **핵심 기능:**
-  - 장소 등록: PWA 활용 / 카카오맵의 공유 기능을 통해 가게 이름, 주소, URL 가져오기
+  - 장소 등록: 카카오맵의 공유하기로 복사한 링크를 붙여넣어 가게 이름, 주소, URL 가져오기 (앱 설치 없이 휴대폰 브라우저에서 사용) / 안드로이드는 PWA로 설치하면 카카오맵 공유 메뉴에서 바로 저장
   - 맞춤형 평가: 맛, 가성비, 분위기, 위생 등 사용자가 직접 평가 기준 설정 / 방문 기록별 글자 수 제한 없는 비공개 메모
   - 순위 및 통계(option): 평가 데이터를 기반으로 기준별 정렬 및 순위 산정
   - 지도 시각화(option): 지도 위에 방문 장소를 점으로 표시, 순위에 따라 색상과 번호 구분
@@ -50,7 +50,7 @@
 | 팀원 | 담당 분야 | 주요 업무 |
 |---|---|---|
 | 김민지 | 프론트엔드 및 UI/UX | 화면 설계, UI 구현, 메모·평가·추천 화면 개발 |
-| 이건호 | 백엔드 및 DB | 로그인, DB 설계, PWA 공유 연동, 데이터 저장 및 API 개발 |
+| 이건호 | 백엔드 및 DB | 로그인, DB 설계, 카카오맵 링크 연동, 데이터 저장 및 API 개발 |
 | 성민혁 | 데이터 분석 및 시각화 | 좌표 변환, 지도 시각화, 순위·통계 산정, 가중치 기반 추천 알고리즘 구현 |
 
 
@@ -60,7 +60,7 @@
 |---|---|
 | Day 1 | 서비스 기획 확정 및 팀원별 역할 분담 |
 | Day 2 | 기능 명세, 화면·DB 설계 및 개발 환경 구축 |
-| Day 3 | 기본 UI, 로그인, PWA 공유 연동 및 장소 정보 저장 기능 구현 |
+| Day 3 | 기본 UI, 로그인, 카카오맵 링크 연동 및 장소 정보 저장 기능 구현 |
 | Day 4 | 개인 메모, 사용자 정의 평가 기준 및 방문별 후기 기록 구현 |
 | Day 5 | 지도 시각화, 통계·순위 및 가중치 기반 추천 기능 구현 |
 | Day 6 | 전체 기능 통합, 모바일·PC 테스트, 오류 수정 및 배포 |
@@ -163,16 +163,32 @@ CREATE TABLE users (
 
 ### 실행 방법
 
+Node.js 22.18 이상과 Docker Desktop이 필요합니다.
+
 ```bash
-# 환경 설정
-cp .env.example .env
-
 # 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
+npm install
 
-# 실행
+# 로컬 DB 실행 (처음에는 이미지를 내려받느라 오래 걸립니다)
+npm run db:start
+
+# 환경 설정: db:start가 출력한 Publishable 키와 Secret 키를 .env.local에 넣습니다
+cp .env.example .env.local
+
+# 식당 목록 넣기 (예시 데이터)
+npm run import:restaurants -- scripts/sample-restaurants.csv
+
+# 실행 후 http://localhost:3000 접속
 npm run dev
 ```
+
+- **실제 식당 데이터:** 받은 CSV를 열 이름과 값 그대로 `restaurants`, `kakao_links` 테이블에 넣습니다. 두 파일은 저장소에 없으므로 팀원에게 받아 실행합니다.
+  - `npm run import:restaurants -- restaurants.csv`
+  - `npm run import:links -- kakao_links.csv`
+- **검사:** `npm test`(링크·주소 처리), `npm run typecheck`(타입)
+- **카카오 로그인:** Supabase 대시보드에서 Kakao 로그인을 켜고 "Allow users without an email"을 허용해야 합니다. 그 전에는 이메일로 가입해 쓸 수 있습니다.
+- **안드로이드 공유 메뉴:** HTTPS로 배포한 주소를 안드로이드 Chrome에서 열어 설치해야 카카오맵 공유 메뉴에 나타납니다.
+- **배포할 때:** Supabase의 Redirect URLs에 `https://배포주소/**`를 추가합니다.
 
 ### 기술 스택
 

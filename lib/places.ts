@@ -1,0 +1,242 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
+import { fullName, matchStore, type Store } from "./match-store.ts";
+import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
+
+export type Place = {
+  id: number;
+  name: string;
+  category: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  mapUrl: string | null;
+};
+// 목록에 보여 주고 정렬할 때 쓰는 값까지 담은 식당
+export type PlaceSummary = Place & {
+  rating: number | null; // 최근 평균 평점. latestRating 참고
+  lastVisit: { id: number; visited_on: string } | null;
+  recordCount: number;
+};
+export type Rating = RatingItem & { is_active: boolean; score: number };
+export type Visit = { id: number; visited_on: string; memo: string; ratings: Rating[] };
+export type SaveResult =
+  | { status: "saved"; placeId: number; alreadySaved: boolean }
+  | { status: "needs_input"; share: KakaoShare; candidates: Store[] };
+
+type PlaceRow = {
+  id: number;
+  kakao_place_id: string | null;
+  custom_name: string | null;
+  custom_address: string | null;
+  source_url: string | null;
+  restaurant: {
+    name: string;
+    branch: string | null;
+    subcategory: string | null;
+    road_address: string | null;
+    lat: number | null;
+    lng: number | null;
+  } | null;
+};
+
+const PLACE_COLUMNS =
+  "id, kakao_place_id, custom_name, custom_address, source_url, restaurant:restaurants(name, branch, subcategory, road_address, lat, lng)";
+
+function toPlace(row: PlaceRow): Place {
+  const { restaurant } = row;
+  return {
+    id: row.id,
+    name: restaurant ? fullName(restaurant) : (row.custom_name ?? ""),
+    category: restaurant?.subcategory ?? null,
+    address: restaurant?.road_address ?? row.custom_address,
+    lat: restaurant?.lat ?? null,
+    lng: restaurant?.lng ?? null,
+    mapUrl: row.kakao_place_id ? `https://map.kakao.com/link/map/${row.kakao_place_id}` : row.source_url,
+  };
+}
+
+// 아래 조회에는 user_id 조건이 없습니다. DB의 권한 규칙(RLS)이 본인 것만 돌려줍니다.
+
+type PlaceSummaryRow = PlaceRow & {
+  visits: { id: number; visited_on: string; ratings: { score: number; item: { is_active: boolean } }[] }[];
+};
+
+// 최근 저장 순
+export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
+  const { data } = await db
+    .from("places")
+    .select(`${PLACE_COLUMNS}, visits(id, visited_on, ratings(score, item:rating_items(is_active)))`)
+    .order("created_at", { ascending: false })
+    .order("visited_on", { referencedTable: "visits", ascending: false })
+    .order("id", { referencedTable: "visits", ascending: false })
+    .overrideTypes<PlaceSummaryRow[], { merge: false }>()
+    .throwOnError();
+  return data.map((row) => {
+    const visits = row.visits.map((visit) => ({ ...visit, ratings: visit.ratings.map(toRating) }));
+    const last = visits.at(0);
+    return {
+      ...toPlace(row),
+      rating: latestRating(visits),
+      lastVisit: last ? { id: last.id, visited_on: last.visited_on } : null,
+      recordCount: visits.length,
+    };
+  });
+}
+
+export async function getPlace(db: SupabaseClient, placeId: number): Promise<Place | null> {
+  const { data } = await db
+    .from("places")
+    .select(PLACE_COLUMNS)
+    .eq("id", placeId)
+    .maybeSingle<PlaceRow>()
+    .throwOnError();
+  return data && toPlace(data);
+}
+
+const VISIT_COLUMNS = "id, visited_on, memo, ratings(score, item:rating_items(id, name, is_active))";
+
+type VisitRow = Omit<Visit, "ratings"> & { ratings: { score: number; item: Omit<Rating, "score"> }[] };
+
+const toRating = <Item>({ score, item }: { score: number; item: Item }) => ({ ...item, score });
+
+function toVisit(row: VisitRow): Visit {
+  return { ...row, ratings: row.ratings.map(toRating).sort((a, b) => a.id - b.id) };
+}
+
+export async function listVisits(db: SupabaseClient, placeId: number): Promise<Visit[]> {
+  const { data } = await db
+    .from("visits")
+    .select(VISIT_COLUMNS)
+    .eq("place_id", placeId)
+    .order("visited_on", { ascending: false })
+    .order("id", { ascending: false })
+    .overrideTypes<VisitRow[], { merge: false }>()
+    .throwOnError();
+  return data.map(toVisit);
+}
+
+// 방문 기록(메모와 평점)을 저장합니다. visitId가 null이면 기존 기록을 덮어쓰지 않고 오늘(한국 시간) 기록을 새로 만듭니다.
+// 기록을 고칠 때 날짜는 그대로 두고, scores가 null이면 평점도 그대로 둡니다.
+// 기록이나 평점 항목이 없거나 남의 것이면 아무것도 저장하지 않고 null을 돌려줍니다.
+export async function saveVisit(
+  db: SupabaseClient,
+  placeId: number,
+  visitId: number | null,
+  memo: string,
+  scores: Scores | null,
+): Promise<Visit | null> {
+  const { data: savedId, error } = await db.rpc("save_visit", {
+    p_place_id: placeId,
+    p_visit_id: visitId,
+    p_memo: memo,
+    p_scores: scores,
+  });
+  if (error?.code === "42501") return null; // 권한 규칙(RLS)에 막힌 경우
+  if (error) throw error;
+  if (savedId === null) return null;
+
+  const { data } = await db
+    .from("visits")
+    .select(VISIT_COLUMNS)
+    .eq("id", savedId)
+    .single<VisitRow>()
+    .throwOnError();
+  return toVisit(data);
+}
+
+// 지운 것이 있으면 true. 없는 기록이거나 남의 기록이면 아무것도 지우지 않고 false를 돌려줍니다.
+export async function deleteVisit(db: SupabaseClient, placeId: number, visitId: number): Promise<boolean> {
+  const { data } = await db
+    .from("visits")
+    .delete()
+    .eq("id", visitId)
+    .eq("place_id", placeId)
+    .select("id")
+    .throwOnError();
+  return data.length > 0;
+}
+
+// 식당을 지우면 그 식당의 메모도 DB가 함께 지웁니다(on delete cascade).
+export async function deletePlace(db: SupabaseClient, placeId: number): Promise<boolean> {
+  const { data } = await db.from("places").delete().eq("id", placeId).select("id").throwOnError();
+  return data.length > 0;
+}
+
+type NewPlace = {
+  restaurant_id?: string;
+  kakao_place_id?: string | null;
+  custom_name?: string;
+  custom_address?: string | null;
+  source_url?: string | null;
+};
+
+// 이미 저장한 식당이면 새로 만들지 않고 기존 식당을 돌려줍니다.
+async function findSaved(db: SupabaseClient, place: NewPlace): Promise<number | null> {
+  for (const column of ["kakao_place_id", "restaurant_id", "source_url"] as const) {
+    const value = place[column];
+    if (value == null) continue;
+    const { data } = await db
+      .from("places")
+      .select("id")
+      .eq(column, value)
+      .limit(1)
+      .maybeSingle<{ id: number }>()
+      .throwOnError();
+    if (data) return data.id;
+  }
+  return null;
+}
+
+async function insertPlace(db: SupabaseClient, place: NewPlace): Promise<SaveResult> {
+  const savedId = await findSaved(db, place);
+  if (savedId !== null) return { status: "saved", placeId: savedId, alreadySaved: true };
+
+  const { data, error } = await db.from("places").insert(place).select("id").single<{ id: number }>();
+  if (data) return { status: "saved", placeId: data.id, alreadySaved: false };
+
+  // 저장 버튼을 연달아 누르는 등 동시에 저장된 경우
+  const racedId = error.code === "23505" ? await findSaved(db, place) : null;
+  if (racedId === null) throw error;
+  return { status: "saved", placeId: racedId, alreadySaved: true };
+}
+
+// 카카오맵에서 공유한 글로 식당을 저장합니다.
+export async function saveFromShare(db: SupabaseClient, text: string): Promise<SaveResult> {
+  const share = await readShare(text);
+  const source = { kakao_place_id: share.kakaoPlaceId, source_url: share.url };
+
+  const savedId = await findSaved(db, source);
+  if (savedId !== null) return { status: "saved", placeId: savedId, alreadySaved: true };
+
+  const match = await matchStore(db, share);
+  if ("store" in match) return insertPlace(db, { ...source, restaurant_id: match.store.id });
+  if (match.candidates.length > 0 || !share.name) {
+    return { status: "needs_input", share, candidates: match.candidates };
+  }
+  // 식당 목록에 없는 가게는 공유된 이름과 주소를 그대로 저장합니다.
+  return insertPlace(db, { ...source, custom_name: share.name, custom_address: share.address });
+}
+
+// 사용자가 후보에서 고르거나 이름을 직접 입력한 경우.
+export async function saveFromChoice(
+  db: SupabaseClient,
+  choice: {
+    storeId: string | null;
+    name: string;
+    address: string;
+    kakaoPlaceId: string | null;
+    sourceUrl: string | null;
+  },
+): Promise<SaveResult> {
+  const source = {
+    kakao_place_id: choice.kakaoPlaceId && /^\d{1,20}$/.test(choice.kakaoPlaceId) ? choice.kakaoPlaceId : null,
+    source_url: choice.sourceUrl && (parseKakaoUrl(choice.sourceUrl)?.href ?? null),
+  };
+  return insertPlace(
+    db,
+    choice.storeId !== null
+      ? { ...source, restaurant_id: choice.storeId }
+      : { ...source, custom_name: choice.name, custom_address: choice.address || null },
+  );
+}
