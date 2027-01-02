@@ -1,0 +1,35 @@
+.trend {
+  max-width: 480px;
+}
+
+.trend svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.trend text {
+  fill: #666;
+  font-size: 11px;
+}
+
+.grid {
+  stroke: #e5e5e5;
+}
+
+.guide {
+  stroke: #999;
+}
+
+.line {
+  fill: none;
+  stroke: #257de0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: #257de0;
+  stroke: #fff;
+  stroke-width: 2;
+}

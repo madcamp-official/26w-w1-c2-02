@@ -1,0 +1,150 @@
+.wrap {
+  max-width: 480px;
+  margin: 12px 0 24px;
+}
+
+.frame {
+  position: relative;
+}
+
+/* 전체 보기에서는 한 손가락으로 페이지를 내릴 수 있게 두고, 확대한 뒤에는 지도를 움직입니다. */
+.map {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.zoomed:active {
+  cursor: grabbing;
+}
+
+.map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.map path {
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.land {
+  fill: #eef2ee;
+}
+
+.dong {
+  fill: none;
+  stroke: #ccd5cd;
+}
+
+.border {
+  fill: none;
+  stroke: #a9b5aa;
+}
+
+.zoomed .border {
+  stroke: #94a396;
+  stroke-width: 2;
+}
+
+.label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: #667067;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 작은 점도 손가락으로 누르기 쉽도록, 버튼은 보이는 원보다 크게 둡니다. */
+.pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pin span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #c2410c;
+  color: #fff;
+  font: bold 0.875rem/1 sans-serif;
+}
+
+.pin:focus-visible {
+  outline: none;
+}
+
+.pin[aria-pressed="true"] span,
+.pin:focus-visible span {
+  outline: 3px solid #222;
+}
+
+.controls {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.controls button {
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  font-size: 0.8125rem;
+  touch-action: manipulation;
+}
+
+.controls button:not(:last-child) {
+  font-size: 1.25rem;
+}
+
+.controls button:disabled {
+  color: #aaa;
+}
+
+.center {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 85%);
+  color: #444;
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.selected {
+  margin: 12px 0;
+  padding: 0;
+  line-height: 1.8;
+  list-style: none;
+}

@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import DeleteButton from "@/components/DeleteButton";
 import MemoForm from "@/components/MemoForm";
 import MemoItem from "@/components/MemoItem";
+import RatingTrend from "@/components/RatingTrend";
 import { getPlace, listVisits } from "@/lib/places";
+import { getTrends } from "@/lib/rating-trend";
 import { latestRating, listRatingItems } from "@/lib/ratings";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,6 +21,7 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
   ]);
   if (!place) notFound();
   const rating = latestRating(visits);
+  const trends = getTrends(visits, ratingItems);
 
   return (
     <main>
@@ -45,6 +48,13 @@ export default async function PlacePage({ params }: { params: Promise<{ id: stri
       )}
 
       <MemoForm placeId={place.id} ratingItems={ratingItems} />
+
+      {trends.length > 0 && (
+        <>
+          <h2>평가 변화</h2>
+          <RatingTrend trends={trends} />
+        </>
+      )}
 
       <h2>지난 기록 ({visits.length})</h2>
       {visits.length === 0 && <p>아직 기록이 없습니다.</p>}

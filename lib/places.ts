@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseKakaoUrl, readShare, type KakaoShare } from "./kakao.ts";
 import { fullName, matchStore, type Store } from "./match-store.ts";
 import { latestRating, type RatingItem, type Scores } from "./ratings.ts";
+import type { StatsPlace } from "./stats.ts";
 
 export type Place = {
   id: number;
@@ -80,6 +81,36 @@ export async function listPlaces(db: SupabaseClient): Promise<PlaceSummary[]> {
       rating: latestRating(visits),
       lastVisit: last ? { id: last.id, visited_on: last.visited_on } : null,
       recordCount: visits.length,
+    };
+  });
+}
+
+// 통계에 쓰는 내 식당 전체와 방문 기록
+type StatsPlaceRow = PlaceRow & {
+  kind: { category: string | null } | null;
+  visits: { visited_on: string; ratings: { score: number; item: { id: number; is_active: boolean } }[] }[];
+};
+
+export async function listStatsPlaces(db: SupabaseClient): Promise<StatsPlace[]> {
+  const { data } = await db
+    .from("places")
+    .select(
+      `${PLACE_COLUMNS}, kind:restaurants(category), visits(id, visited_on, ratings(score, item:rating_items(id, is_active)))`,
+    )
+    .order("created_at", { ascending: false })
+    .order("visited_on", { referencedTable: "visits", ascending: false })
+    .order("id", { referencedTable: "visits", ascending: false })
+    .overrideTypes<StatsPlaceRow[], { merge: false }>()
+    .throwOnError();
+  return data.map((row) => {
+    const { id, name, lat, lng } = toPlace(row);
+    return {
+      id,
+      name,
+      kind: row.kind?.category ?? null,
+      lat,
+      lng,
+      visits: row.visits.map(({ visited_on, ratings }) => ({ visited_on, ratings: ratings.map(toRating) })),
     };
   });
 }
